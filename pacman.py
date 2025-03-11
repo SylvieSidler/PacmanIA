@@ -1,3 +1,5 @@
+##### IMPORTÉ DE : https://github.com/plemaster01/PythonPacman 
+
 # Build Pac-Man from Scratch in Python with PyGame!!
 import copy
 from board import boards
@@ -1182,6 +1184,20 @@ while run:
                 level = copy.deepcopy(boards)
                 game_over = False
                 game_won = False
+
+## modif pour pauser et quitter 
+
+            if not (game_over or game_won) and (event.key == pygame.K_PAUSE or event.key == pygame.K_p or event.key == pygame.K_SPACE):
+                pause = True
+                while pause:
+                    for event in pygame.event.get():
+                        if event.type == pygame.KEYDOWN:
+                            if (event.key == pygame.K_PAUSE or event.key == pygame.K_p or event.key == pygame.K_SPACE) :
+                                pause = False
+                    pygame.display.flip()
+            
+            if event.key == pygame.K_ESCAPE: 
+                run = False
 
         if event.type == pygame.KEYUP:
             if event.key == pygame.K_RIGHT and direction_command == 0:
