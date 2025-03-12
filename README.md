@@ -1,6 +1,19 @@
 # My awesome pacman
 
+## Jeu 
+| Effet | Touches |
+|-------|---------|
+Déplacements | flèches 
+Pause | pause, p ou espace 
+Quitter | escape
 
+À la fin d'une partie, on peut relancer une nouvelle avec Pause ou en appyant sur Return 
+
+## Sources :
+- [pacman.py](./pacman.py) à partir de https://github.com/plemaster01/PythonPacman 
+
+
+***
 
 ## Getting started
 
