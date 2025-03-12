@@ -660,6 +660,56 @@ class Ghost:
             self.x_pos - 30
         return self.x_pos, self.y_pos, self.direction
 
+## MODIFS : ajout de la fonction pause et newGame
+
+def pause():
+    pause = True
+    while pause:
+        for event in pygame.event.get():
+            if event.type == pygame.KEYDOWN:
+                if (event.key == pygame.K_PAUSE or event.key == pygame.K_p or event.key == pygame.K_SPACE) :
+                    pause = False
+                if event.key == pygame.K_ESCAPE:
+                    return 1
+                if event.key == pygame.K_RETURN:
+                    return 2
+        pygame.display.flip()
+    return 0
+    
+def newGame() :
+    powerup = False
+    power_counter = 0
+    # lives -= 1 
+    startup_counter = 0
+    player_x = 450
+    player_y = 663
+    direction = 0
+    direction_command = 0
+    blinky_x = 56
+    blinky_y = 58
+    blinky_direction = 0
+    inky_x = 440
+    inky_y = 388
+    inky_direction = 2
+    pinky_x = 440
+    pinky_y = 438
+    pinky_direction = 2
+    clyde_x = 440
+    clyde_y = 438
+    clyde_direction = 2
+    eaten_ghost = [False, False, False, False]
+    blinky_dead = False
+    inky_dead = False
+    clyde_dead = False
+    pinky_dead = False
+    score = 0
+    lives = 3
+    level = copy.deepcopy(boards)
+    game_over = False
+    game_won = False
+    return powerup, power_counter, lives, startup_counter, player_x, player_y, direction, direction_command, blinky_x, blinky_y, blinky_direction, inky_x, inky_y, inky_direction, pinky_x, pinky_y, pinky_direction, clyde_x, clyde_y, clyde_direction, eaten_ghost, blinky_dead, inky_dead, clyde_dead, pinky_dead, score, lives, level, game_over, game_won
+
+## FIN MODIFS
 
 def draw_misc():
     score_text = font.render(f'Score: {score}', True, 'white')
@@ -671,12 +721,12 @@ def draw_misc():
     if game_over:
         pygame.draw.rect(screen, 'white', [50, 200, 800, 300],0, 10)
         pygame.draw.rect(screen, 'dark gray', [70, 220, 760, 260], 0, 10)
-        gameover_text = font.render('Game over! Space bar to restart!', True, 'red')
+        gameover_text = font.render('Game over! \nPause or Return to restart!', True, 'red') ## MODIF : touche return au lieu de espace
         screen.blit(gameover_text, (100, 300))
     if game_won:
         pygame.draw.rect(screen, 'white', [50, 200, 800, 300],0, 10)
         pygame.draw.rect(screen, 'dark gray', [70, 220, 760, 260], 0, 10)
-        gameover_text = font.render('Victory! Space bar to restart!', True, 'green')
+        gameover_text = font.render('Victory! \nPause or Return to restart!', True, 'green') ## MODIF : touche return au lieu de espace
         screen.blit(gameover_text, (100, 300))
 
 
@@ -1141,6 +1191,15 @@ while run:
         eaten_ghost[3] = True
         score += (2 ** eaten_ghost.count(True)) * 100
 
+## MODIFS : pause quand fin du jeu
+
+    if (game_over or game_won) :
+        draw_misc()
+        run = not pause() 
+        powerup, power_counter, lives, startup_counter, player_x, player_y, direction, direction_command, blinky_x, blinky_y, blinky_direction, inky_x, inky_y, inky_direction, pinky_x, pinky_y, pinky_direction, clyde_x, clyde_y, clyde_direction, eaten_ghost, blinky_dead, inky_dead, clyde_dead, pinky_dead, score, lives, level, game_over, game_won = newGame()
+
+## FIN MODIFS
+
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             run = False
@@ -1153,51 +1212,18 @@ while run:
                 direction_command = 2
             if event.key == pygame.K_DOWN:
                 direction_command = 3
-            if event.key == pygame.K_SPACE and (game_over or game_won):
-                powerup = False
-                power_counter = 0
-                lives -= 1
-                startup_counter = 0
-                player_x = 450
-                player_y = 663
-                direction = 0
-                direction_command = 0
-                blinky_x = 56
-                blinky_y = 58
-                blinky_direction = 0
-                inky_x = 440
-                inky_y = 388
-                inky_direction = 2
-                pinky_x = 440
-                pinky_y = 438
-                pinky_direction = 2
-                clyde_x = 440
-                clyde_y = 438
-                clyde_direction = 2
-                eaten_ghost = [False, False, False, False]
-                blinky_dead = False
-                inky_dead = False
-                clyde_dead = False
-                pinky_dead = False
-                score = 0
-                lives = 3
-                level = copy.deepcopy(boards)
-                game_over = False
-                game_won = False
+                
+## MODIFS : pour nouveau jeu, pauser et quitter 
 
-## modif pour pauser et quitter 
+            # if event.key == pygame.K_RETURN and (game_over or game_won):
 
             if not (game_over or game_won) and (event.key == pygame.K_PAUSE or event.key == pygame.K_p or event.key == pygame.K_SPACE):
-                pause = True
-                while pause:
-                    for event in pygame.event.get():
-                        if event.type == pygame.KEYDOWN:
-                            if (event.key == pygame.K_PAUSE or event.key == pygame.K_p or event.key == pygame.K_SPACE) :
-                                pause = False
-                    pygame.display.flip()
+                run = not pause()
             
             if event.key == pygame.K_ESCAPE: 
                 run = False
+
+## FIN MODIFS
 
         if event.type == pygame.KEYUP:
             if event.key == pygame.K_RIGHT and direction_command == 0:
