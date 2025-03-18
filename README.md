@@ -8,11 +8,15 @@ Pour préparer l'environnement de développement et commencer à coder sur le pr
 
 1. Clonez le dépôt :
 
-```git clone https://gibson.telecomnancy.univ-lorraine.fr/sylvie.sidler/my-awesome-pacman.git cd my-awesome-pacman```
+```bash
+git clone https://gibson.telecomnancy.univ-lorraine.fr/sylvie.sidler/my-awesome-pacman.git cd my-awesome-pacman
+```
 
 2. Rendre le script `setup.sh` exécutable et exécutez-le :
 
-```chmod +x setup.sh ./setup.sh```
+```bash 
+chmod +x setup.sh ./setup.sh
+```
 
 3. Lancer le jeu.
 
