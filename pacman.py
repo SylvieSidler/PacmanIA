@@ -6,11 +6,27 @@ from board import boards
 import pygame
 import math
 
+## MODIFS : Import des algorithmes
+import astar
+## FIN MODIFS
+
 pygame.init()
 
-WIDTH = 900
-HEIGHT = 950
-screen = pygame.display.set_mode([WIDTH, HEIGHT])
+## MODIFS : Configuration de la fenêtre avec une barre de menu et paramètres du jeu
+# Constants for menu and window
+WIDTH = 900             
+MENU_HEIGHT = 40        
+GAME_HEIGHT = 950       
+TOTAL_HEIGHT = GAME_HEIGHT + MENU_HEIGHT  
+HEIGHT = GAME_HEIGHT    
+## FIN MODIFS
+screen = pygame.display.set_mode([WIDTH, TOTAL_HEIGHT])
+
+## MODIFS : État du menu et algorithmes disponibles
+# Menu state
+selected_algorithm = None          # Algorithme actuellement sélectionné
+ALGORITHMS = ["Dijkstra", "A*", "Min-Max"]  # Liste des algorithmes disponibles
+## FIN MODIFS
 timer = pygame.time.Clock()
 fps = 60
 font = pygame.font.Font('freesansbold.ttf', 20)
@@ -711,13 +727,55 @@ def newGame() :
 
 ## FIN MODIFS
 
+## MODIFS : Fonction pour dessiner le menu avec sélection d'algorithme
+def draw_menu():
+    # Dessiner l'arrière-plan du menu en gris foncé
+    pygame.draw.rect(screen, (50, 50, 50), (0, 0, WIDTH, MENU_HEIGHT))
+    pygame.draw.line(screen, (100, 100, 100), (0, MENU_HEIGHT), (WIDTH, MENU_HEIGHT), 1)
+    
+    # Afficher le texte "Algorithm:" et l'algorithme sélectionné
+    menu_font = pygame.font.Font('freesansbold.ttf', 16)
+    algo_text = menu_font.render("Algorithm:", True, 'white')
+    screen.blit(algo_text, (10, (MENU_HEIGHT - algo_text.get_height()) // 2))
+## FIN MODIFS
+    
+    # Draw selected algorithm
+    current = menu_font.render(selected_algorithm or "None", True, 'yellow')
+    screen.blit(current, (100, (MENU_HEIGHT - current.get_height()) // 2))
+    
+    # Draw algorithm buttons
+    button_width = 80
+    button_spacing = 10
+    total_buttons_width = len(ALGORITHMS) * (button_width + button_spacing) - button_spacing
+    start_x = WIDTH - total_buttons_width - 10
+    
+    for i, algo in enumerate(ALGORITHMS):
+        x = start_x + i * (button_width + button_spacing)
+        button_rect = pygame.Rect(x, 5, button_width, MENU_HEIGHT - 10)
+        
+        if selected_algorithm == algo:
+            pygame.draw.rect(screen, (100, 100, 255), button_rect)
+        else:
+            pygame.draw.rect(screen, (200, 200, 200), button_rect)
+        
+        pygame.draw.rect(screen, (100, 100, 100), button_rect, 1)
+        
+        text = menu_font.render(algo, True, 'black')
+        text_rect = text.get_rect(center=button_rect.center)
+        screen.blit(text, text_rect)
+
 def draw_misc():
+    # Draw menu
+    draw_menu()
+    
+    # Draw game status
     score_text = font.render(f'Score: {score}', True, 'white')
-    screen.blit(score_text, (10, 920))
+    screen.blit(score_text, (10, TOTAL_HEIGHT - 30))
     if powerup:
-        pygame.draw.circle(screen, 'blue', (140, 930), 15)
+        pygame.draw.circle(screen, 'blue', (140, TOTAL_HEIGHT - 20), 15)
     for i in range(lives):
-        screen.blit(pygame.transform.scale(player_images[0], (30, 30)), (650 + i * 40, 915))
+        screen.blit(pygame.transform.scale(player_images[0], (30, 30)), 
+                   (650 + i * 40, TOTAL_HEIGHT - 35))
     if game_over:
         pygame.draw.rect(screen, 'white', [50, 200, 800, 300],0, 10)
         pygame.draw.rect(screen, 'dark gray', [70, 220, 760, 260], 0, 10)
@@ -1200,27 +1258,43 @@ while run:
 
 ## FIN MODIFS
 
+## MODIFS : Menu pour choisir l'algorithme
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             run = False
-        if event.type == pygame.KEYDOWN:
+        elif event.type == pygame.MOUSEBUTTONDOWN:
+            # Check for menu button clicks
+            if event.pos[1] < MENU_HEIGHT:  # Click in menu area
+                button_width = 80
+                button_spacing = 10
+                total_buttons_width = len(ALGORITHMS) * (button_width + button_spacing) - button_spacing
+                start_x = WIDTH - total_buttons_width - 10
+                
+                for i, algo in enumerate(ALGORITHMS):
+                    x = start_x + i * (button_width + button_spacing)
+                    button_rect = pygame.Rect(x, 5, button_width, MENU_HEIGHT - 10)
+                    if button_rect.collidepoint(event.pos):
+                        selected_algorithm = algo
+                        # Call appropriate algorithm function
+                        if algo == "A*":
+                            astar.print_selected()
+                        elif algo == "Dijkstra":
+                            print("Dijkstra algorithm selected - To be implemented")
+                        elif algo == "Min-Max":
+                            print("Min-Max algorithm selected - To be implemented")
+                        break
+        elif event.type == pygame.KEYDOWN:
             if event.key == pygame.K_RIGHT:
                 direction_command = 0
-            if event.key == pygame.K_LEFT:
+            elif event.key == pygame.K_LEFT:
                 direction_command = 1
-            if event.key == pygame.K_UP:
+            elif event.key == pygame.K_UP:
                 direction_command = 2
-            if event.key == pygame.K_DOWN:
+            elif event.key == pygame.K_DOWN:
                 direction_command = 3
-                
-## MODIFS : pour nouveau jeu, pauser et quitter 
-
-            # if event.key == pygame.K_RETURN and (game_over or game_won):
-
-            if not (game_over or game_won) and (event.key == pygame.K_PAUSE or event.key == pygame.K_p or event.key == pygame.K_SPACE):
+            elif not (game_over or game_won) and (event.key == pygame.K_PAUSE or event.key == pygame.K_p or event.key == pygame.K_SPACE):
                 run = not pause()
-            
-            if event.key == pygame.K_ESCAPE: 
+            elif event.key == pygame.K_ESCAPE: 
                 run = False
 
 ## FIN MODIFS
