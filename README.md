@@ -30,7 +30,7 @@ Quitter | escape
 À la fin d'une partie, on peut relancer une nouvelle avec Pause ou en appuyant sur Return 
 
 ## Sources :
-- [pacman.py](./pacman.py) à partir de https://github.com/plemaster01/PythonPacman 
+- [pacman.py](./pacman.py), [assets](./assets/) et [PythonPacman-main](./PythonPacman-main/) à partir de https://github.com/plemaster01/PythonPacman 
 
 
 <!-- ***
