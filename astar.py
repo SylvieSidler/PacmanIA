@@ -1,199 +1,162 @@
-def find_nearest_pellet(pacman_pos, level):
-    """Find coordinates of nearest pellet or power pellet"""
-    pacman_grid = pixel_to_grid(pacman_pos[0], pacman_pos[1])
-    min_dist = float('inf')
-    nearest = None
-    
-    for y in range(len(level)):
-        for x in range(len(level[0])):
-            # Check for pellet (1) or power pellet (2)
-            if level[y][x] in [1, 2]:
-                dist = manhattan_distance(pacman_grid, (x, y))
-                if dist < min_dist:
-                    min_dist = dist
-                    nearest = (x, y)
-    
-    if nearest:
-        # Convert back to pixel coordinates
-        return grid_to_pixel(nearest[0], nearest[1])
-    return None
+import pygame
+import copy
+from board import boards
+from menu import Menu
+import math
+import sys
 
-def direction_to_move(current_pos, next_pos):
-    """Convert position difference to direction (0: right, 1: left, 2: up, 3: down)"""
-    dx = next_pos[0] - current_pos[0]
-    dy = next_pos[1] - current_pos[1]
-    
-    # Account for screen wrap
-    if abs(dx) > 450:  # Half the screen width
-        dx = -dx  # Reverse direction for screen wrap
-    
-    if dx > 0:
-        return 0  # Right
-    elif dx < 0:
-        return 1  # Left
-    elif dy < 0:
-        return 2  # Up
-    elif dy > 0:
-        return 3  # Down
-    return None
+class Ghost:
+    def __init__(self, x_coord, y_coord, target, speed, img, direct, dead, box, id):
+        self.x_pos = x_coord
+        self.y_pos = y_coord
+        self.center_x = self.x_pos + 22
+        self.center_y = self.y_pos + 22
+        self.target = target
+        self.speed = speed
+        self.img = img
+        self.direction = direct
+        self.dead = dead
+        self.in_box = box
+        self.id = id
 
-def get_pacman_move(pacman_x, pacman_y, level):
-    """Get next move direction for Pacman using A*"""
-    # Find nearest pellet
-    target = find_nearest_pellet((pacman_x, pacman_y), level)
-    if not target:
-        return None
-        
-    # Get path to pellet
-    path = find_path(pacman_x, pacman_y, target[0], target[1], level)
-    if path and len(path) > 1:
-        # Get direction to next position
-        return direction_to_move((pacman_x, pacman_y), path[1])
-    return None
+    def draw(self, screen):
+        screen.blit(self.img, (self.x_pos, self.y_pos))
+        return pygame.rect.Rect((self.center_x - 18, self.center_y - 18), (36, 36))
 
-is_active = False
+def draw_player(screen, player_images, counter, direction, player_x, player_y):
+    if direction == 0:
+        screen.blit(player_images[counter // 5], (player_x, player_y))
+    elif direction == 1:
+        screen.blit(pygame.transform.flip(player_images[counter // 5], True, False), (player_x, player_y))
+    elif direction == 2:
+        screen.blit(pygame.transform.rotate(player_images[counter // 5], 90), (player_x, player_y))
+    elif direction == 3:
+        screen.blit(pygame.transform.rotate(player_images[counter // 5], 270), (player_x, player_y))
 
-def print_selected():
-    global is_active
-    is_active = True
-    print("A* algorithm has been selected!")
+def draw_board(screen, level, flicker, color, HEIGHT, WIDTH, PI):
+    num1 = ((HEIGHT - 50) // 32)
+    num2 = (WIDTH // 30)
+    for i in range(len(level)):
+        for j in range(len(level[i])):
+            if level[i][j] == 1:
+                pygame.draw.circle(screen, 'white', (j * num2 + (0.5 * num2), i * num1 + (0.5 * num1)), 4)
+            if level[i][j] == 2 and not flicker:
+                pygame.draw.circle(screen, 'white', (j * num2 + (0.5 * num2), i * num1 + (0.5 * num1)), 10)
+            if level[i][j] == 3:
+                pygame.draw.line(screen, color, (j * num2 + (0.5 * num2), i * num1),
+                               (j * num2 + (0.5 * num2), i * num1 + num1), 3)
+            if level[i][j] == 4:
+                pygame.draw.line(screen, color, (j * num2, i * num1 + (0.5 * num1)),
+                               (j * num2 + num2, i * num1 + (0.5 * num1)), 3)
 
-def deselect():
-    global is_active
-    is_active = False
-
-def move_pacman_like_ghost(pacman_x, pacman_y, direction, turns_allowed, speed, target_x, target_y):
+def pacman_astar_move(player_x, player_y, level):
     """
-    Moves Pacman using ghost movement logic - heading towards a target while respecting turns
-    Returns: (new_x, new_y, new_direction)
+    A whatever algo pathfinding for Pacman
+    Returns: new_x, new_y, new_direction
+    To be implemented with a whatever algorithm
+    For now, just returns current position and direction
     """
-    new_x, new_y = pacman_x, pacman_y
-    new_direction = direction
+    # TODO: Implement a whatever pathfinding for Pacman
+    return player_x, player_y, 0
+
+def ghost_astar_move(ghost_x, ghost_y, target_x, target_y, level):
+    """
+    A* pathfinding for ghosts
+    Returns: new_x, new_y, new_direction
+    To be implemented with A* algorithm
+    For now, just returns current position and direction
+    """
+    # TODO: Implement A* pathfinding for ghosts
+    return ghost_x, ghost_y, 0
+
+def draw_misc(screen, font, score, powerup, lives, player_images):
+    score_text = font.render(f'Score: {score}', True, 'white')
+    screen.blit(score_text, (10, 920))
+    if powerup:
+        pygame.draw.circle(screen, 'blue', (140, 930), 15)
+    for i in range(lives):
+        screen.blit(pygame.transform.scale(player_images[0], (30, 30)), (650 + i * 40, 915))
+
+def start_game():
+    pygame.init()
+    WIDTH = 900
+    HEIGHT = 950
+    screen = pygame.display.set_mode([WIDTH, HEIGHT])
+    pygame.display.set_caption('Pacman - A* Version')
     
-    # Try to move towards target using available turns
-    if direction == 0:  # Moving right
-        if target_x > pacman_x and turns_allowed[0]:
-            new_x += speed
-        elif not turns_allowed[0]:
-            if target_y > pacman_y and turns_allowed[3]:
-                new_direction = 3
-                new_y += speed
-            elif target_y < pacman_y and turns_allowed[2]:
-                new_direction = 2
-                new_y -= speed
-            elif target_x < pacman_x and turns_allowed[1]:
-                new_direction = 1
-                new_x -= speed
-    elif direction == 1:  # Moving left
-        if target_x < pacman_x and turns_allowed[1]:
-            new_x -= speed
-        elif not turns_allowed[1]:
-            if target_y > pacman_y and turns_allowed[3]:
-                new_direction = 3
-                new_y += speed
-            elif target_y < pacman_y and turns_allowed[2]:
-                new_direction = 2
-                new_y -= speed
-            elif target_x > pacman_x and turns_allowed[0]:
-                new_direction = 0
-                new_x += speed
-    elif direction == 2:  # Moving up
-        if target_y < pacman_y and turns_allowed[2]:
-            new_y -= speed
-        elif not turns_allowed[2]:
-            if target_x > pacman_x and turns_allowed[0]:
-                new_direction = 0
-                new_x += speed
-            elif target_x < pacman_x and turns_allowed[1]:
-                new_direction = 1
-                new_x -= speed
-            elif target_y > pacman_y and turns_allowed[3]:
-                new_direction = 3
-                new_y += speed
-    elif direction == 3:  # Moving down
-        if target_y > pacman_y and turns_allowed[3]:
-            new_y += speed
-        elif not turns_allowed[3]:
-            if target_x > pacman_x and turns_allowed[0]:
-                new_direction = 0
-                new_x += speed
-            elif target_x < pacman_x and turns_allowed[1]:
-                new_direction = 1
-                new_x -= speed
-            elif target_y < pacman_y and turns_allowed[2]:
-                new_direction = 2
-                new_y -= speed
-            
-    return new_x, new_y, new_direction
-
-def pixel_to_grid(pixel_x, pixel_y, width=900, height=950):
-    # Convert pixel coordinates to grid coordinates
-    grid_x = pixel_x // (width // 30)
-    grid_y = pixel_y // ((height - 50) // 32)
-    return grid_x, grid_y
-
-def grid_to_pixel(grid_x, grid_y, width=900, height=950):
-    # Convert grid coordinates back to pixel coordinates
-    pixel_x = grid_x * (width // 30) + (width // 60)  # Center of cell
-    pixel_y = grid_y * ((height - 50) // 32) + ((height - 50) // 64)
-    return pixel_x, pixel_y
-
-def manhattan_distance(pos1, pos2):
-    # Heuristic function
-    return abs(pos1[0] - pos2[0]) + abs(pos1[1] - pos2[1])
-
-def get_valid_neighbors(current_pos, level):
-    # Check all four directions (right, left, up, down)
-    directions = [(1,0), (-1,0), (0,-1), (0,1)]
-    neighbors = []
+    menu = Menu(screen)
+    menu.set_active_algorithm('A*')
+    timer = pygame.time.Clock()
+    fps = 60
+    font = pygame.font.Font('freesansbold.ttf', 20)
+    level = copy.deepcopy(boards)
+    color = 'blue'
+    PI = math.pi
     
-    for dx, dy in directions:
-        new_x = current_pos[0] + dx
-        new_y = current_pos[1] + dy
+    # Game state
+    score = 0
+    powerup = False
+    lives = 3
+    counter = 0
+    flicker = False
+    
+    # Load images
+    player_images = []
+    for i in range(1, 5):
+        player_images.append(pygame.transform.scale(pygame.image.load(f'assets/player_images/{i}.png'), (45, 45)))
+    blinky_img = pygame.transform.scale(pygame.image.load(f'assets/ghost_images/red.png'), (45, 45))
+    pinky_img = pygame.transform.scale(pygame.image.load(f'assets/ghost_images/pink.png'), (45, 45))
+    inky_img = pygame.transform.scale(pygame.image.load(f'assets/ghost_images/blue.png'), (45, 45))
+    clyde_img = pygame.transform.scale(pygame.image.load(f'assets/ghost_images/orange.png'), (45, 45))
+    
+    # Initialize positions
+    player_x = 450
+    player_y = 663
+    direction = 0
+    
+    # Initialize ghosts
+    blinky = Ghost(56, 58, (player_x, player_y), 2, blinky_img, 0, False, False, 0)
+    pinky = Ghost(440, 438, (player_x, player_y), 2, pinky_img, 2, False, False, 2)
+    inky = Ghost(440, 388, (player_x, player_y), 2, inky_img, 2, False, False, 1)
+    clyde = Ghost(440, 438, (player_x, player_y), 2, clyde_img, 2, False, False, 3)
+    
+    running = True
+    while running:
+        timer.tick(fps)
         
-        # Check if position is within bounds and walkable (value < 3)
-        if (0 <= new_x < len(level[0]) and 
-            0 <= new_y < len(level) and 
-            level[new_y][new_x] < 3):
-            neighbors.append((new_x, new_y))
+        # Animation counter
+        if counter < 19:
+            counter += 1
+            if counter > 3:
+                flicker = False
+        else:
+            counter = 0
+            flicker = True
             
-    return neighbors
-
-def find_path(ghost_pixel_x, ghost_pixel_y, target_pixel_x, target_pixel_y, level):
-    # Convert start and goal to grid coordinates
-    start = pixel_to_grid(ghost_pixel_x, ghost_pixel_y)
-    goal = pixel_to_grid(target_pixel_x, target_pixel_y)
-    
-    # A* implementation
-    frontier = [(0, start)]  # Priority queue (f_score, position)
-    came_from = {start: None}
-    g_score = {start: 0}
-    
-    while frontier:
-        current = frontier.pop(0)[1]
+        screen.fill('black')
         
-        if current == goal:
-            # Reconstruct path
-            path = []
-            while current:
-                path.append(grid_to_pixel(current[0], current[1]))
-                current = came_from[current]
-            return path[::-1]
-            
-        for next_pos in get_valid_neighbors(current, level):
-            tentative_g = g_score[current] + 1
-            
-            if next_pos not in g_score or tentative_g < g_score[next_pos]:
-                came_from[next_pos] = current
-                g_score[next_pos] = tentative_g
-                f_score = tentative_g + manhattan_distance(next_pos, goal)
-                frontier.append((f_score, next_pos))
-                frontier.sort()  # Keep frontier sorted by f_score
+        # Draw game elements
+        draw_board(screen, level, flicker, color, HEIGHT, WIDTH, PI)
+        draw_player(screen, player_images, counter, direction, player_x, player_y)
+        
+        # Draw ghosts in their initial positions
+        blinky.draw(screen)
+        pinky.draw(screen)
+        inky.draw(screen)
+        clyde.draw(screen)
+        
+        draw_misc(screen, font, score, powerup, lives, player_images)
                 
-    return None  # No path found
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                sys.exit()  
+            menu.handle_event(event)
+        # Draw menu with A* active
+        menu.draw()      
+        pygame.display.flip()
+    
+    pygame.quit()
 
-def get_next_move(ghost_x, ghost_y, pacman_x, pacman_y, level):
-    path = find_path(ghost_x, ghost_y, pacman_x, pacman_y, level)
-    if path and len(path) > 1:
-        return path[1]  # Return next position
-    return ghost_x, ghost_y  # Stay in place if no path
+if __name__ == "__main__":
+    start_game()
