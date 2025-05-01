@@ -18,7 +18,6 @@ level = copy.deepcopy(boards)
 
 # Load ghost images
 blinky_img = pygame.transform.scale(pygame.image.load(f'assets/ghost_images/red.png'), (45, 45))
-inkky_img = pygame.transform.scale(pygame.image.load(f'assets/ghost_images/pink.png'), (45, 45))
 inky_img = pygame.transform.scale(pygame.image.load(f'assets/ghost_images/blue.png'), (45, 45))
 clyde_img = pygame.transform.scale(pygame.image.load(f'assets/ghost_images/orange.png'), (45, 45))
 spooked_img = pygame.transform.scale(pygame.image.load(f'assets/ghost_images/powerup.png'), (45, 45))
@@ -551,8 +550,39 @@ class Node:
         return self.position == other.position
 
 # Heuristic
-def heuristic(pos0, pos1):
-    return abs(pos0[0] - pos1[0]) + abs(pos0[1] - pos1[1])
+def heuristic(pos0, pos1, current_pos=None, level=None, ghosts=None, is_power_pellet=False, powerup=False):
+    # Base cost (Manhattan distance)
+    base_cost = abs(pos0[0] - pos1[0]) + abs(pos0[1] - pos1[1])
+    
+    if current_pos and level and ghosts and not powerup:
+        # Ghost avoidance cost (only when not in powerup mode)
+        ghost_cost = 0
+        for ghost in ghosts:
+            ghost_row = ghost.center_y // ((HEIGHT - 50) // 32)
+            ghost_col = ghost.center_x // (WIDTH // 30)
+            ghost_dist = abs(pos0[0] - ghost_row) + abs(pos0[1] - ghost_col)
+            if ghost_dist < 8:  # Increased ghost detection range
+                ghost_cost += (8 - ghost_dist) * 200  # Increased avoidance strength
+
+        # Pellet density bonus
+        pellet_bonus = 0
+        if not is_power_pellet:  # Only consider pellet density for regular pellet collection
+            scan_radius = 3
+            pellet_count = 0
+            cells_checked = 0
+            
+            for row in range(max(0, pos0[0] - scan_radius), min(len(level), pos0[0] + scan_radius + 1)):
+                for col in range(max(0, pos0[1] - scan_radius), min(len(level[0]), pos0[1] + scan_radius + 1)):
+                    if level[row][col] == 1:  # Regular pellet
+                        pellet_count += 1
+                    cells_checked += 1
+            
+            if cells_checked > 0:
+                pellet_bonus = (pellet_count / cells_checked) * 50
+
+        return base_cost + ghost_cost - pellet_bonus
+    
+    return base_cost
 
 # Neighbors
 def get_neighbors(position, level):
@@ -568,7 +598,7 @@ def get_neighbors(position, level):
     return neighbors
 
 # A* Algorithm
-def astar_pathfinding(start, goal, level):
+def astar_pathfinding(start, goal, level, ghosts=None, is_power_pellet=False, powerup=False):
     open_list = [Node(start)]
     closed_list = []
     goal_node = Node(goal)
@@ -592,7 +622,9 @@ def astar_pathfinding(start, goal, level):
                 continue
 
             neighbor_node.g = current_node.g + 1
-            neighbor_node.h = heuristic(neighbor_node.position, goal_node.position)
+            neighbor_node.h = heuristic(neighbor_node.position, goal_node.position, 
+                                      current_node.position, level, ghosts, 
+                                      is_power_pellet, powerup)
             neighbor_node.f = neighbor_node.g + neighbor_node.h
 
             if any(neighbor_node == node and neighbor_node.g >= node.g for node in open_list):
@@ -705,15 +737,69 @@ def find_priority_target(level, current_pos, ghosts, powerup):
         # During powerup, target closest vulnerable ghost
         target = find_closest_ghost(ghosts, current_pos)
         if target:
-            return target
+            return target, True  # Second param indicates if target is a ghost
             
     # Look for power pellets first
-    target = find_power_pellet(level, current_pos)
-    if target:
-        return target
+    power_target = find_power_pellet(level, current_pos)
+    if power_target:
+        return power_target, False
         
-    # Finally, look for regular pellets
-    return find_closest_pellet(level, current_pos)
+    # Finally, look for optimal regular pellet path
+    regular_target = find_optimal_pellet_path(level, current_pos, ghosts)
+    return regular_target, False
+
+def find_optimal_pellet_path(level, current_pos, ghosts):
+    best_target = None
+    best_score = float('-inf')
+    
+    # Increased search radius for much better lookahead
+    for radius in range(5, 40, 5):  # Search up to 40 tiles away
+        start_row = max(0, current_pos[0] - radius)
+        end_row = min(len(level), current_pos[0] + radius)
+        start_col = max(0, current_pos[1] - radius)
+        end_col = min(len(level[0]), current_pos[1] + radius)
+        
+        for row in range(start_row, end_row):
+            for col in range(start_col, end_col):
+                if level[row][col] == 1:  # Regular pellet
+                    # Calculate full path to target
+                    test_path = astar_pathfinding((current_pos[0], current_pos[1]), 
+                                                (row, col), level, ghosts)
+                    if not test_path:
+                        continue
+                    
+                    # Count pellets along the entire path
+                    path_pellets = sum(1 for pos in test_path 
+                                     if level[pos[0]][pos[1]] == 1)
+                    
+                    # Calculate path metrics
+                    distance = len(test_path)
+                    pellet_density = path_pellets / distance if distance > 0 else 0
+                    
+                    # Enhanced ghost avoidance
+                    ghost_penalty = 0
+                    for ghost in ghosts:
+                        ghost_row = ghost.center_y // ((HEIGHT - 50) // 32)
+                        ghost_col = ghost.center_x // (WIDTH // 30)
+                        min_ghost_dist = min(abs(p[0] - ghost_row) + abs(p[1] - ghost_col) 
+                                           for p in test_path)
+                        if min_ghost_dist < 8:  # Look further ahead for ghosts
+                            ghost_penalty += (8 - min_ghost_dist) * 200  # Stronger avoidance
+                    
+                    # New scoring system prioritizing pellet-rich paths:
+                    # - Remove distance penalty
+                    # - Much higher weights for pellets and density
+                    # - Maintain ghost avoidance
+                    score = (path_pellets * 500) + (pellet_density * 2000) - ghost_penalty
+                    
+                    if score > best_score:
+                        best_score = score
+                        best_target = (row, col)
+        
+        if best_target:
+            break
+            
+    return best_target
 
 # Pacman movement function
 def autonomous_pacman_move(player_x, player_y, level, HEIGHT, WIDTH, ghosts):
@@ -733,30 +819,22 @@ def autonomous_pacman_move(player_x, player_y, level, HEIGHT, WIDTH, ghosts):
 
     # If we need a new path
     if not pacman_pixel_path:
-        # Get target based on current game state and ghost positions
-        target = find_priority_target(level, (player_row, player_col), 
-                                    ghosts, powerup)
+        # Get target and target type based on current game state
+        target_info = find_priority_target(level, (player_row, player_col), ghosts, powerup)
         
-        if not target:
+        if not target_info:
             return player_x, player_y, autonomous_pacman_move.current_direction
 
-        # If no nearby target but pellets exist, do a full board scan
-        if not target:
-            for row_idx, row in enumerate(level):
-                for col_idx, cell in enumerate(row):
-                    if cell in (1, 2):
-                        tile_path = astar_pathfinding((player_row, player_col), 
-                                                    (row_idx, col_idx), level)
-                        if tile_path:
-                            pacman_pixel_path = path_to_pixel_path(tile_path, HEIGHT, WIDTH)
-                            break
-                if pacman_pixel_path:
-                    break
-        else:
-            # Get path to target
-            tile_path = astar_pathfinding((player_row, player_col), target, level)
-            if tile_path:
-                pacman_pixel_path = path_to_pixel_path(tile_path, HEIGHT, WIDTH)
+        target, is_ghost = target_info
+        
+        # Calculate path based on target type
+        tile_path = astar_pathfinding((player_row, player_col), target, level, 
+                                     ghosts if not powerup else None,  # Only consider ghosts when not powered up
+                                     not is_ghost and level[target[0]][target[1]] == 2,  # is_power_pellet
+                                     powerup)  # powerup state
+        
+        if tile_path:
+            pacman_pixel_path = path_to_pixel_path(tile_path, HEIGHT, WIDTH)
 
     # If we have a path, follow it
     if pacman_pixel_path:
