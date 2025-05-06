@@ -15,7 +15,7 @@ def ucs(start:tuple[int,int], board:list[list[int]]) -> list[tuple[int,int]]:
     first_gum_path = None
     
     print("\n---- Début de l'algorithme UCS ----\n")
-    print("start :", start, "-> ", board[start[1]][start[0]])
+    print("start :", start, "-> ", board[start[0]][start[1]])
 
     while len(pq) > 0:
         # current_pos : position avec le plus petit coût

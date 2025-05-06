@@ -5,6 +5,7 @@ class Menu:
     def __init__(self, screen):
 #-----------------Ajouter votre code ici-----------------#
         self.launch_astar = False
+        self.launch_ucs = False
         # e.g. self.launch-djisktra = False (vous aurez a faire votre fonction pour le lancer)
 #--------------------------------------------------------#
         self.screen = screen
@@ -24,7 +25,7 @@ class Menu:
         # Create button rectangles
         button_y = (self.menu_height - button_height) // 2
         self.buttons = {
-            'Dijkstra': pygame.Rect(start_x, button_y, button_width, button_height),
+            'Dijkstra UCS': pygame.Rect(start_x, button_y, button_width, button_height),
             'A*': pygame.Rect(start_x + button_width + button_spacing, button_y, button_width, button_height),
             'MiniMax': pygame.Rect(start_x + (button_width + button_spacing) * 2, button_y, button_width, button_height)
         }
@@ -60,6 +61,10 @@ class Menu:
     def should_launch_astar(self):
         return self.launch_astar
     
+    # Add this method to check if A* should be launched
+    def should_launch_ucs(self):
+        return self.launch_ucs
+
     def draw(self):
         # Draw menu background
         pygame.draw.rect(self.screen, self.colors['menu_bg'], self.menu_rect)
