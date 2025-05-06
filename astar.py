@@ -1,6 +1,3 @@
-# Let's go. Full working, pixel-perfect Pac-Man with proper A* pathfinding.
-# Full code from top to bottom. No placeholders. No errors. Pixel accurate movement.
-
 import pygame
 import copy
 from board import boards
