@@ -1270,8 +1270,8 @@ while run:
     # Code pour modifer les fenêtres qui doivent s'ouvrir / fermer
     if menu.should_launch_astar(): # Ajouter vos scénarios ici si vous voulez pour vos algos (ne pas oublier de modifier le menu.py)
         pygame.quit()  # Close Pacman completely
-        import astar
-        astar.start_game()  # Run A*
+        import a_star
+        a_star.start_game()  # Run A*
         run = False  # End Pacman game loop after A* closes     
 #--------------------------------------------------#
     pygame.display.flip()
