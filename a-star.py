@@ -69,9 +69,13 @@ def astar_pathfinding(start, goal, level):
             if neighbor_node in closed_list:
                 continue
 
-            neighbor_node.g = current_node.g + 1
+            row, col = neighbor_node.position
+            tile_bonus = 0.2 if level[row][col] == 1 else 0
+
+            neighbor_node.g = current_node.g + 1 - tile_bonus
             neighbor_node.h = heuristic(neighbor_node.position, goal_node.position)
             neighbor_node.f = neighbor_node.g + neighbor_node.h
+
 
             if any(neighbor_node == node and neighbor_node.g >= node.g for node in open_list):
                 continue
@@ -201,14 +205,17 @@ def find_priority_target(level, current_pos, ghosts, powerup):
     return find_closest_pellet(level, current_pos)
 
 def autonomous_pacman_move(player_x, player_y, level, HEIGHT, WIDTH, ghosts):
-    """Handle autonomous movement using A* pathfinding"""
     global pacman_pixel_path, powerup
 
-    # Initialize direction state if not exists
     if not hasattr(autonomous_pacman_move, 'current_direction'):
-        autonomous_pacman_move.current_direction = 0  # Start facing right
+        autonomous_pacman_move.current_direction = 0
+    if not hasattr(autonomous_pacman_move, 'last_target_tile'):
+        autonomous_pacman_move.last_target_tile = None
+    if not hasattr(autonomous_pacman_move, 'repath_counter'):
+        autonomous_pacman_move.repath_counter = 0
 
-    # Calculate current tile position
+    # Constants
+    REPTHRESH = 30  # Frames until forced re-path
     num1 = (HEIGHT - 50) // 32
     num2 = WIDTH // 30
     center_x = player_x + 23
@@ -216,74 +223,63 @@ def autonomous_pacman_move(player_x, player_y, level, HEIGHT, WIDTH, ghosts):
     player_row = center_y // num1
     player_col = center_x // num2
 
-    # If we need a new path
+    # Identify current target
+    target = find_priority_target(level, (player_row, player_col), ghosts, powerup)
+
+    # Get tile position of current target
+    if target:
+        current_target_tile = target
+    else:
+        current_target_tile = None
+
+    need_repath = False
+
+    # Recalculate if:
+    # 1. Path is empty
+    # 2. Target tile changed (e.g., ghost moved)
+    # 3. Enough frames passed since last path
     if not pacman_pixel_path:
-        # Get target based on current game state and ghost positions
-        target = find_priority_target(level, (player_row, player_col), 
-                                    ghosts, powerup)
-        
-        if not target:
-            return player_x, player_y, autonomous_pacman_move.current_direction
+        need_repath = True
+    elif autonomous_pacman_move.last_target_tile != current_target_tile:
+        need_repath = True
+    elif autonomous_pacman_move.repath_counter >= REPTHRESH:
+        need_repath = True
 
-        # If no nearby target but pellets exist, do a full board scan
-        if not target:
-            for row_idx, row in enumerate(level):
-                for col_idx, cell in enumerate(row):
-                    if cell in (1, 2):
-                        tile_path = astar_pathfinding((player_row, player_col), 
-                                                    (row_idx, col_idx), level)
-                        if tile_path:
-                            pacman_pixel_path = path_to_pixel_path(tile_path, HEIGHT, WIDTH)
-                            break
-                if pacman_pixel_path:
-                    break
-        else:
-            # Get path to target
-            tile_path = astar_pathfinding((player_row, player_col), target, level)
-            if tile_path:
-                pacman_pixel_path = path_to_pixel_path(tile_path, HEIGHT, WIDTH)
+    if need_repath and current_target_tile:
+        tile_path = astar_pathfinding((player_row, player_col), current_target_tile, level)
+        if tile_path:
+            pacman_pixel_path = path_to_pixel_path(tile_path, HEIGHT, WIDTH)
+            autonomous_pacman_move.last_target_tile = current_target_tile
+            autonomous_pacman_move.repath_counter = 0
+    else:
+        autonomous_pacman_move.repath_counter += 1
 
-    # If we have a path, follow it
+    # Follow path if available
     if pacman_pixel_path:
         target_x, target_y = pacman_pixel_path[0]
-        
-        # Calculate movement vector
-        dx = target_x - player_x
-        dy = target_y - player_y
-        
-        # Update direction based on primary movement axis
+        dx, dy = target_x - player_x, target_y - player_y
+
         if abs(dx) > abs(dy):
-            # Horizontal movement is primary
-            if dx > 0:  # Moving right
-                autonomous_pacman_move.current_direction = 0
-            else:  # Moving left
-                autonomous_pacman_move.current_direction = 1
+            autonomous_pacman_move.current_direction = 0 if dx > 0 else 1
         else:
-            # Vertical movement is primary
-            if dy > 0:  # Moving down
-                autonomous_pacman_move.current_direction = 3
-            else:  # Moving up
-                autonomous_pacman_move.current_direction = 2
-        
-        # Move towards target with speed limit
+            autonomous_pacman_move.current_direction = 3 if dy > 0 else 2
+
         if abs(dx) <= PACMAN_SPEED and abs(dy) <= PACMAN_SPEED:
-            # Close enough to target - snap to it
             player_x, player_y = target_x, target_y
             pacman_pixel_path.pop(0)
         else:
-            # Move towards target at constant speed
             if dx != 0:
                 player_x += PACMAN_SPEED if dx > 0 else -PACMAN_SPEED
             if dy != 0:
                 player_y += PACMAN_SPEED if dy > 0 else -PACMAN_SPEED
-        
-        # Handle screen wrap-around
+
         if player_x > 900:
             player_x = -47
         elif player_x < -50:
             player_x = 897
 
     return player_x, player_y, autonomous_pacman_move.current_direction
+
 
 # -----------------Injection menu-----------------#
 menu = Menu(screen)
