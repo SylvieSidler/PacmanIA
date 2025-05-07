@@ -9,12 +9,15 @@ import sys
 PACMAN_SPEED = 2
 WIDTH = 900
 HEIGHT = 950
-BOX_CENTER = (440, 438)  # Center coordinates for ghost revival
-BOX_ENTRANCE = (400, 100)  # Target point above box for better navigation
+screen = pygame.display.set_mode([WIDTH, HEIGHT])
 level = copy.deepcopy(boards)
 
 # Load ghost images
 blinky_img = pygame.transform.scale(pygame.image.load(f'assets/ghost_images/red.png'), (45, 45))
+<<<<<<< Updated upstream
+=======
+pinky_img = pygame.transform.scale(pygame.image.load(f'assets/ghost_images/pink.png'), (45, 45))
+>>>>>>> Stashed changes
 inky_img = pygame.transform.scale(pygame.image.load(f'assets/ghost_images/blue.png'), (45, 45))
 clyde_img = pygame.transform.scale(pygame.image.load(f'assets/ghost_images/orange.png'), (45, 45))
 spooked_img = pygame.transform.scale(pygame.image.load(f'assets/ghost_images/powerup.png'), (45, 45))
@@ -46,28 +49,30 @@ DIRECTION_VECTORS = {
 
 # Ghost class
 class Ghost:
-    def __init__(self, x, y, target, speed, img, direction, dead, box, id):
-        self.x_pos = x
-        self.y_pos = y
+    def __init__(self, x_coord, y_coord, target, speed, img, direct, dead, box, id):
+        self.x_pos = x_coord
+        self.y_pos = y_coord
         self.center_x = self.x_pos + 22
         self.center_y = self.y_pos + 22
         self.target = target
         self.speed = speed
         self.img = img
-        self.direction = direction
+        self.direction = direct
         self.dead = dead
         self.in_box = box
         self.id = id
-        self.death_timer = 0  # Timer for revival after death
+        self.turns, self.in_box = self.check_collisions()
+        self.rect = self.draw()
 
-    def draw(self, screen):
+    def draw(self):
         if (not powerup and not self.dead) or (eaten_ghost[self.id] and powerup and not self.dead):
             screen.blit(self.img, (self.x_pos, self.y_pos))
         elif powerup and not self.dead and not eaten_ghost[self.id]:
             screen.blit(spooked_img, (self.x_pos, self.y_pos))
         else:
             screen.blit(dead_img, (self.x_pos, self.y_pos))
-        return pygame.rect.Rect((self.center_x - 18, self.center_y - 18), (36, 36))
+        ghost_rect = pygame.rect.Rect((self.center_x - 18, self.center_y - 18), (36, 36))
+        return ghost_rect
 
     def check_collisions(self):
         # R, L, U, D
@@ -94,6 +99,7 @@ class Ghost:
                     or (level[(self.center_y - num3) // num1][self.center_x // num2] == 9 and (
                     self.in_box or self.dead)):
                 self.turns[2] = True
+
             if self.direction == 2 or self.direction == 3:
                 if 12 <= self.center_x % num2 <= 18:
                     if level[(self.center_y + num3) // num1][self.center_x // num2] < 3 \
@@ -113,6 +119,7 @@ class Ghost:
                             or (level[self.center_y // num1][(self.center_x + num2) // num2] == 9 and (
                             self.in_box or self.dead)):
                         self.turns[0] = True
+
             if self.direction == 0 or self.direction == 1:
                 if 12 <= self.center_x % num2 <= 18:
                     if level[(self.center_y + num3) // num1][self.center_x // num2] < 3 \
@@ -135,16 +142,154 @@ class Ghost:
         else:
             self.turns[0] = True
             self.turns[1] = True
-        if 350 < self.x_pos < 550 and 370 < self.y_pos < 480:
+        if 340 < self.x_pos < 560 and 340 < self.y_pos < 500:
             self.in_box = True
         else:
             self.in_box = False
         return self.turns, self.in_box
 
+    def move_clyde(self):
+        # r, l, u, d
+        # clyde is going to turn whenever advantageous for pursuit
+        if self.direction == 0:
+            if self.target[0] > self.x_pos and self.turns[0]:
+                self.x_pos += self.speed
+            elif not self.turns[0]:
+                if self.target[1] > self.y_pos and self.turns[3]:
+                    self.direction = 3
+                    self.y_pos += self.speed
+                elif self.target[1] < self.y_pos and self.turns[2]:
+                    self.direction = 2
+                    self.y_pos -= self.speed
+                elif self.target[0] < self.x_pos and self.turns[1]:
+                    self.direction = 1
+                    self.x_pos -= self.speed
+                elif self.turns[3]:
+                    self.direction = 3
+                    self.y_pos += self.speed
+                elif self.turns[2]:
+                    self.direction = 2
+                    self.y_pos -= self.speed
+                elif self.turns[1]:
+                    self.direction = 1
+                    self.x_pos -= self.speed
+            elif self.turns[0]:
+                if self.target[1] > self.y_pos and self.turns[3]:
+                    self.direction = 3
+                    self.y_pos += self.speed
+                if self.target[1] < self.y_pos and self.turns[2]:
+                    self.direction = 2
+                    self.y_pos -= self.speed
+                else:
+                    self.x_pos += self.speed
+        elif self.direction == 1:
+            if self.target[1] > self.y_pos and self.turns[3]:
+                self.direction = 3
+            elif self.target[0] < self.x_pos and self.turns[1]:
+                self.x_pos -= self.speed
+            elif not self.turns[1]:
+                if self.target[1] > self.y_pos and self.turns[3]:
+                    self.direction = 3
+                    self.y_pos += self.speed
+                elif self.target[1] < self.y_pos and self.turns[2]:
+                    self.direction = 2
+                    self.y_pos -= self.speed
+                elif self.target[0] > self.x_pos and self.turns[0]:
+                    self.direction = 0
+                    self.x_pos += self.speed
+                elif self.turns[3]:
+                    self.direction = 3
+                    self.y_pos += self.speed
+                elif self.turns[2]:
+                    self.direction = 2
+                    self.y_pos -= self.speed
+                elif self.turns[0]:
+                    self.direction = 0
+                    self.x_pos += self.speed
+            elif self.turns[1]:
+                if self.target[1] > self.y_pos and self.turns[3]:
+                    self.direction = 3
+                    self.y_pos += self.speed
+                if self.target[1] < self.y_pos and self.turns[2]:
+                    self.direction = 2
+                    self.y_pos -= self.speed
+                else:
+                    self.x_pos -= self.speed
+        elif self.direction == 2:
+            if self.target[0] < self.x_pos and self.turns[1]:
+                self.direction = 1
+                self.x_pos -= self.speed
+            elif self.target[1] < self.y_pos and self.turns[2]:
+                self.direction = 2
+                self.y_pos -= self.speed
+            elif not self.turns[2]:
+                if self.target[0] > self.x_pos and self.turns[0]:
+                    self.direction = 0
+                    self.x_pos += self.speed
+                elif self.target[0] < self.x_pos and self.turns[1]:
+                    self.direction = 1
+                    self.x_pos -= self.speed
+                elif self.target[1] > self.y_pos and self.turns[3]:
+                    self.direction = 3
+                    self.y_pos += self.speed
+                elif self.turns[1]:
+                    self.direction = 1
+                    self.x_pos -= self.speed
+                elif self.turns[3]:
+                    self.direction = 3
+                    self.y_pos += self.speed
+                elif self.turns[0]:
+                    self.direction = 0
+                    self.x_pos += self.speed
+            elif self.turns[2]:
+                if self.target[0] > self.x_pos and self.turns[0]:
+                    self.direction = 0
+                    self.x_pos += self.speed
+                elif self.target[0] < self.x_pos and self.turns[1]:
+                    self.direction = 1
+                    self.x_pos -= self.speed
+                else:
+                    self.y_pos -= self.speed
+        elif self.direction == 3:
+            if self.target[1] > self.y_pos and self.turns[3]:
+                self.y_pos += self.speed
+            elif not self.turns[3]:
+                if self.target[0] > self.x_pos and self.turns[0]:
+                    self.direction = 0
+                    self.x_pos += self.speed
+                elif self.target[0] < self.x_pos and self.turns[1]:
+                    self.direction = 1
+                    self.x_pos -= self.speed
+                elif self.target[1] < self.y_pos and self.turns[2]:
+                    self.direction = 2
+                    self.y_pos -= self.speed
+                elif self.turns[2]:
+                    self.direction = 2
+                    self.y_pos -= self.speed
+                elif self.turns[1]:
+                    self.direction = 1
+                    self.x_pos -= self.speed
+                elif self.turns[0]:
+                    self.direction = 0
+                    self.x_pos += self.speed
+            elif self.turns[3]:
+                if self.target[0] > self.x_pos and self.turns[0]:
+                    self.direction = 0
+                    self.x_pos += self.speed
+                elif self.target[0] < self.x_pos and self.turns[1]:
+                    self.direction = 1
+                    self.x_pos -= self.speed
+                else:
+                    self.y_pos += self.speed
+        if self.x_pos < -30:
+            self.x_pos = 900
+        elif self.x_pos > 900:
+            self.x_pos - 30
+        return self.x_pos, self.y_pos, self.direction
+
     def move_blinky(self):
         # r, l, u, d
         # blinky is going to turn whenever colliding with walls, otherwise continue straight
-        self.turns, self.in_box = self.check_collisions()
         if self.direction == 0:
             if self.target[0] > self.x_pos and self.turns[0]:
                 self.x_pos += self.speed
@@ -195,6 +340,7 @@ class Ghost:
                 self.x_pos -= self.speed
         elif self.direction == 2:
             if self.target[1] < self.y_pos and self.turns[2]:
+                self.direction = 2
                 self.y_pos -= self.speed
             elif not self.turns[2]:
                 if self.target[0] > self.x_pos and self.turns[0]:
@@ -244,13 +390,12 @@ class Ghost:
         if self.x_pos < -30:
             self.x_pos = 900
         elif self.x_pos > 900:
-            self.x_pos = -30
+            self.x_pos - 30
         return self.x_pos, self.y_pos, self.direction
-    
+
     def move_inky(self):
         # r, l, u, d
         # inky turns up or down at any point to pursue, but left and right only on collision
-        self.turns, self.in_box = self.check_collisions()
         if self.direction == 0:
             if self.target[0] > self.x_pos and self.turns[0]:
                 self.x_pos += self.speed
@@ -317,6 +462,7 @@ class Ghost:
                     self.x_pos -= self.speed
         elif self.direction == 2:
             if self.target[1] < self.y_pos and self.turns[2]:
+                self.direction = 2
                 self.y_pos -= self.speed
             elif not self.turns[2]:
                 if self.target[0] > self.x_pos and self.turns[0]:
@@ -339,6 +485,124 @@ class Ghost:
                     self.x_pos += self.speed
             elif self.turns[2]:
                 self.y_pos -= self.speed
+        elif self.direction == 3:
+            if self.target[1] > self.y_pos and self.turns[3]:
+                self.y_pos += self.speed
+            elif not self.turns[3]:
+                if self.target[0] > self.x_pos and self.turns[0]:
+                    self.direction = 0
+                    self.x_pos += self.speed
+                elif self.target[0] < self.x_pos and self.turns[1]:
+                    self.direction = 1
+                    self.x_pos -= self.speed
+                elif self.target[1] < self.y_pos and self.turns[2]:
+                    self.direction = 2
+                    self.y_pos -= self.speed
+                elif self.turns[2]:
+                    self.direction = 2
+                    self.y_pos -= self.speed
+                elif self.turns[1]:
+                    self.direction = 1
+                    self.x_pos -= self.speed
+                elif self.turns[0]:
+                    self.direction = 0
+                    self.x_pos += self.speed
+            elif self.turns[3]:
+                self.y_pos += self.speed
+        if self.x_pos < -30:
+            self.x_pos = 900
+        elif self.x_pos > 900:
+            self.x_pos - 30
+        return self.x_pos, self.y_pos, self.direction
+
+    def move_pinky(self):
+        # r, l, u, d
+        # inky is going to turn left or right whenever advantageous, but only up or down on collision
+        if self.direction == 0:
+            if self.target[0] > self.x_pos and self.turns[0]:
+                self.x_pos += self.speed
+            elif not self.turns[0]:
+                if self.target[1] > self.y_pos and self.turns[3]:
+                    self.direction = 3
+                    self.y_pos += self.speed
+                elif self.target[1] < self.y_pos and self.turns[2]:
+                    self.direction = 2
+                    self.y_pos -= self.speed
+                elif self.target[0] < self.x_pos and self.turns[1]:
+                    self.direction = 1
+                    self.x_pos -= self.speed
+                elif self.turns[3]:
+                    self.direction = 3
+                    self.y_pos += self.speed
+                elif self.turns[2]:
+                    self.direction = 2
+                    self.y_pos -= self.speed
+                elif self.turns[1]:
+                    self.direction = 1
+                    self.x_pos -= self.speed
+            elif self.turns[0]:
+                self.x_pos += self.speed
+        elif self.direction == 1:
+            if self.target[1] > self.y_pos and self.turns[3]:
+                self.direction = 3
+            elif self.target[0] < self.x_pos and self.turns[1]:
+                self.x_pos -= self.speed
+            elif not self.turns[1]:
+                if self.target[1] > self.y_pos and self.turns[3]:
+                    self.direction = 3
+                    self.y_pos += self.speed
+                elif self.target[1] < self.y_pos and self.turns[2]:
+                    self.direction = 2
+                    self.y_pos -= self.speed
+                elif self.target[0] > self.x_pos and self.turns[0]:
+                    self.direction = 0
+                    self.x_pos += self.speed
+                elif self.turns[3]:
+                    self.direction = 3
+                    self.y_pos += self.speed
+                elif self.turns[2]:
+                    self.direction = 2
+                    self.y_pos -= self.speed
+                elif self.turns[0]:
+                    self.direction = 0
+                    self.x_pos += self.speed
+            elif self.turns[1]:
+                self.x_pos -= self.speed
+        elif self.direction == 2:
+            if self.target[0] < self.x_pos and self.turns[1]:
+                self.direction = 1
+                self.x_pos -= self.speed
+            elif self.target[1] < self.y_pos and self.turns[2]:
+                self.direction = 2
+                self.y_pos -= self.speed
+            elif not self.turns[2]:
+                if self.target[0] > self.x_pos and self.turns[0]:
+                    self.direction = 0
+                    self.x_pos += self.speed
+                elif self.target[0] < self.x_pos and self.turns[1]:
+                    self.direction = 1
+                    self.x_pos -= self.speed
+                elif self.target[1] > self.y_pos and self.turns[3]:
+                    self.direction = 3
+                    self.y_pos += self.speed
+                elif self.turns[1]:
+                    self.direction = 1
+                    self.x_pos -= self.speed
+                elif self.turns[3]:
+                    self.direction = 3
+                    self.y_pos += self.speed
+                elif self.turns[0]:
+                    self.direction = 0
+                    self.x_pos += self.speed
+            elif self.turns[2]:
+                if self.target[0] > self.x_pos and self.turns[0]:
+                    self.direction = 0
+                    self.x_pos += self.speed
+                elif self.target[0] < self.x_pos and self.turns[1]:
+                    self.direction = 1
+                    self.x_pos -= self.speed
+                else:
+                    self.y_pos -= self.speed
         elif self.direction == 3:
             if self.target[1] > self.y_pos and self.turns[3]:
                 self.y_pos += self.speed
@@ -373,113 +637,7 @@ class Ghost:
         if self.x_pos < -30:
             self.x_pos = 900
         elif self.x_pos > 900:
-            self.x_pos = -30
-        return self.x_pos, self.y_pos, self.direction
-
-    def move_clyde(self):
-        # r, l, u, d
-        # clyde is going to turn whenever advantageous for pursuit
-        self.turns, self.in_box = self.check_collisions()
-        if self.direction == 0:
-            if self.target[0] > self.x_pos and self.turns[0]:
-                self.x_pos += self.speed
-            elif not self.turns[0]:
-                if self.target[1] > self.y_pos and self.turns[3]:
-                    self.direction = 3
-                    self.y_pos += self.speed
-                elif self.target[1] < self.y_pos and self.turns[2]:
-                    self.direction = 2
-                    self.y_pos -= self.speed
-                elif self.target[0] < self.x_pos and self.turns[1]:
-                    self.direction = 1
-                    self.x_pos -= self.speed
-                elif self.turns[3]:
-                    self.direction = 3
-                    self.y_pos += self.speed
-                elif self.turns[2]:
-                    self.direction = 2
-                    self.y_pos -= self.speed
-                elif self.turns[1]:
-                    self.direction = 1
-                    self.x_pos -= self.speed
-            elif self.turns[0]:
-                self.x_pos += self.speed
-        elif self.direction == 1:
-            if self.target[0] < self.x_pos and self.turns[1]:
-                self.x_pos -= self.speed
-            elif not self.turns[1]:
-                if self.target[1] > self.y_pos and self.turns[3]:
-                    self.direction = 3
-                    self.y_pos += self.speed
-                elif self.target[1] < self.y_pos and self.turns[2]:
-                    self.direction = 2
-                    self.y_pos -= self.speed
-                elif self.target[0] > self.x_pos and self.turns[0]:
-                    self.direction = 0
-                    self.x_pos += self.speed
-                elif self.turns[3]:
-                    self.direction = 3
-                    self.y_pos += self.speed
-                elif self.turns[2]:
-                    self.direction = 2
-                    self.y_pos -= self.speed
-                elif self.turns[0]:
-                    self.direction = 0
-                    self.x_pos += self.speed
-            elif self.turns[1]:
-                self.x_pos -= self.speed
-        elif self.direction == 2:
-            if self.target[1] < self.y_pos and self.turns[2]:
-                self.y_pos -= self.speed
-            elif not self.turns[2]:
-                if self.target[0] > self.x_pos and self.turns[0]:
-                    self.direction = 0
-                    self.x_pos += self.speed
-                elif self.target[0] < self.x_pos and self.turns[1]:
-                    self.direction = 1
-                    self.x_pos -= self.speed
-                elif self.target[1] > self.y_pos and self.turns[3]:
-                    self.direction = 3
-                    self.y_pos += self.speed
-                elif self.turns[3]:
-                    self.direction = 3
-                    self.y_pos += self.speed
-                elif self.turns[0]:
-                    self.direction = 0
-                    self.x_pos += self.speed
-                elif self.turns[1]:
-                    self.direction = 1
-                    self.x_pos -= self.speed
-            elif self.turns[2]:
-                self.y_pos -= self.speed
-        elif self.direction == 3:
-            if self.target[1] > self.y_pos and self.turns[3]:
-                self.y_pos += self.speed
-            elif not self.turns[3]:
-                if self.target[0] > self.x_pos and self.turns[0]:
-                    self.direction = 0
-                    self.x_pos += self.speed
-                elif self.target[0] < self.x_pos and self.turns[1]:
-                    self.direction = 1
-                    self.x_pos -= self.speed
-                elif self.target[1] < self.y_pos and self.turns[2]:
-                    self.direction = 2
-                    self.y_pos -= self.speed
-                elif self.turns[2]:
-                    self.direction = 2
-                    self.y_pos -= self.speed
-                elif self.turns[0]:
-                    self.direction = 0
-                    self.x_pos += self.speed
-                elif self.turns[1]:
-                    self.direction = 1
-                    self.x_pos -= self.speed
-            elif self.turns[3]:
-                self.y_pos += self.speed
-        if self.x_pos < -30:
-            self.x_pos = 900
-        elif self.x_pos > 900:
-            self.x_pos = -30
+            self.x_pos - 30
         return self.x_pos, self.y_pos, self.direction
 
 # Drawing functions
@@ -901,7 +1059,6 @@ def check_collision(score, player_x, player_y, level):
 # Start game function
 def start_game():
     pygame.init()
-    screen = pygame.display.set_mode([WIDTH, HEIGHT])
     pygame.display.set_caption('Pacman - Autonomous A*')
 
     # Global variables needed for ghost states
@@ -983,16 +1140,27 @@ def start_game():
         
         # Set ghost speeds based on state
         if powerup:
-            ghost_speeds = [1, 1, 1]
+            ghost_speeds = [1, 1, 1, 1]
         else:
-            ghost_speeds = [2, 2, 2]
+            ghost_speeds = [2, 2, 2, 2]
             
-        for i, ghost in enumerate([blinky, inky, clyde]):
-            if eaten_ghost[i]:
-                ghost_speeds[i] = 2
-            if ghost.dead:
-                ghost_speeds[i] = 4
-            ghost.speed = ghost_speeds[i]
+        if eaten_ghost[0]:
+            ghost_speeds[0] = 2
+        if eaten_ghost[1]:
+            ghost_speeds[1] = 2
+        if eaten_ghost[2]:
+            ghost_speeds[2] = 2
+        if eaten_ghost[3]:
+            ghost_speeds[3] = 2
+        if blinky.dead:
+            ghost_speeds[0] = 4
+        if inky.dead:
+            ghost_speeds[1] = 4
+        if clyde.dead:
+            ghost_speeds[3] = 4
+
+        for ghost, speed in zip([blinky, inky, clyde], ghost_speeds[:3]):
+            ghost.speed = speed
             
         # Draw circle for collision detection
         player_circle = pygame.draw.circle(screen, 'black', (player_x + 23, player_y + 24), 20, 2)
@@ -1000,7 +1168,7 @@ def start_game():
         # Check ghost collisions
         if not powerup:
             for ghost in [blinky, inky, clyde]:
-                if player_circle.colliderect(ghost.draw(screen)) and not ghost.dead:
+                if player_circle.colliderect(ghost.draw()) and not ghost.dead:
                     if lives > 0:
                         lives -= 1
                         # Reset game state
@@ -1025,7 +1193,7 @@ def start_game():
                         running = False
         elif powerup:
             for ghost in [blinky, inky, clyde]:
-                if player_circle.colliderect(ghost.draw(screen)) and not ghost.dead and not eaten_ghost[ghost.id]:
+                if player_circle.colliderect(ghost.draw()) and not ghost.dead and not eaten_ghost[ghost.id]:
                     ghost.dead = True
                     ghost.death_timer = 0  # Start timer for revival
                     eaten_ghost[ghost.id] = True
@@ -1057,7 +1225,7 @@ def start_game():
                 blink_target = (runaway_x, runaway_y)
             elif not blinky.dead and eaten_ghost[0]:
                 if 340 < blinky.x_pos < 560 and 340 < blinky.y_pos < 500:
-                    blink_target = box_exit  # Use explicit box_exit coordinate
+                    blink_target = (400, 100)
                 else:
                     blink_target = (player_x, player_y)
             else:
@@ -1078,7 +1246,7 @@ def start_game():
                 ink_target = (runaway_x, player_y)
             elif not inky.dead and eaten_ghost[1]:
                 if 340 < inky.x_pos < 560 and 340 < inky.y_pos < 500:
-                    ink_target = box_exit  # Use explicit box_exit coordinate
+                    ink_target = (400, 100)
                 else:
                     ink_target = (player_x, player_y)
             else:
@@ -1099,7 +1267,7 @@ def start_game():
                 clyd_target = (450, 450)
             elif not clyde.dead and eaten_ghost[3]:
                 if 340 < clyde.x_pos < 560 and 340 < clyde.y_pos < 500:
-                    clyd_target = box_exit  # Use explicit box_exit coordinate
+                    clyd_target = (400, 100)
                 else:
                     clyd_target = (player_x, player_y)
             else:
@@ -1138,9 +1306,9 @@ def start_game():
             ghost.center_y = ghost.y_pos + 22
 
         # Draw ghosts
-        blinky.draw(screen)
-        inky.draw(screen)
-        clyde.draw(screen)
+        blinky.draw()
+        inky.draw()
+        clyde.draw()
 
         # Draw score and other UI elements
         draw_misc(screen, font, score, powerup, lives, player_images)
@@ -1154,13 +1322,21 @@ def start_game():
             menu.handle_event(event)
 
         # Ghost revival checks - 5 seconds = 300 frames (at 60 fps)
-        for ghost in [blinky, inky, clyde]:
-            if ghost.dead:
-                ghost.death_timer += 1
-                if ghost.death_timer >= 300:  # 5 seconds at 60 fps
-                    ghost.dead = False
-                    ghost.death_timer = 0
-                    eaten_ghost[ghost.id] = False
+        # for ghost in [blinky, inky, clyde]:
+        #     if ghost.dead:
+        #         ghost.death_timer += 1
+        #         if ghost.death_timer >= 300:  # 5 seconds at 60 fps
+        #             ghost.dead = False
+        #             ghost.death_timer = 0
+        #             eaten_ghost[ghost.id] = False
+
+        # Check if dead ghosts have reached the box and can be revived
+        if blinky.in_box and blinky.dead:
+            blinky.dead = False
+        if inky.in_box and inky.dead:
+            inky.dead = False
+        if clyde.in_box and clyde.dead:
+            clyde.dead = False
 
         # Draw menu
         menu.draw()
