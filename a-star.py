@@ -5,7 +5,6 @@ import copy
 from board import boards
 import pygame
 import math
-from typing import List, Tuple, Optional
 
 #------------------------Custom Imports------------------------#
 from menu import Menu
@@ -28,9 +27,25 @@ class Node:
     def __eq__(self, other):
         return self.position == other.position
 
-# Heuristic function
-def heuristic(pos0, pos1):
-    return abs(pos0[0] - pos1[0]) + abs(pos0[1] - pos1[1])
+# Enhanced heuristic function that considers pellets
+def heuristic(pos0, pos1, level):
+    # Base Manhattan distance
+    base_h = abs(pos0[0] - pos1[0]) + abs(pos0[1] - pos1[1])
+    
+    # Count pellets in surrounding area
+    pellet_bonus = 0
+    search_radius = 3
+    for i in range(-search_radius, search_radius + 1):
+        for j in range(-search_radius, search_radius + 1):
+            row = pos0[0] + i
+            col = pos0[1] + j
+            if 0 <= row < len(level) and 0 <= col < len(level[0]):
+                if level[row][col] == 1:  # Regular pellet
+                    dist_to_pellet = abs(i) + abs(j)
+                    pellet_bonus += 1.0 / (dist_to_pellet + 1)  # Closer pellets worth more
+    
+    # Reduce base cost based on nearby pellets
+    return base_h - (pellet_bonus * 0.5)  # Pellet influence factor
 
 # Get valid neighbors
 def get_neighbors(position, level):
@@ -39,14 +54,53 @@ def get_neighbors(position, level):
     directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]
 
     for d_row, d_col in directions:
-        new_row, new_col = row + d_row, col + d_col
+        new_row, new_col = int(row + d_row), int(col + d_col)
         if 0 <= new_row < len(level) and 0 <= new_col < len(level[0]):
             if level[new_row][new_col] < 3:  # Walkable
                 neighbors.append((new_row, new_col))
     return neighbors
 
 # A* pathfinding algorithm
-def astar_pathfinding(start, goal, level):
+def calculate_ghost_danger(position, ghosts, level, powerup=False):
+    """Calculate danger level based on ghost proximity and state"""
+    danger = 0
+    ghost_counts = 0
+    search_radius = 3
+    
+    row, col = position
+    for ghost in ghosts:
+        if ghost.dead or ghost.in_box:
+            continue
+            
+        ghost_row = ghost.center_y // ((HEIGHT - 50) // 32)
+        ghost_col = ghost.center_x // (WIDTH // 30)
+        
+        # Check if ghost is within search radius
+        if abs(ghost_row - row) <= search_radius and abs(ghost_col - col) <= search_radius:
+            dist = abs(ghost_row - row) + abs(ghost_col - col)
+            if dist <= search_radius:
+                ghost_counts += 1
+                # Calculate base danger based on distance
+                base_danger = (search_radius - dist + 1) * 2
+                
+                # Adjust danger based on powerup state
+                if powerup and not ghost.dead and not eaten_ghost[ghost.id]:
+                    # Reduce danger for vulnerable ghosts
+                    base_danger *= 0.2
+                elif powerup and eaten_ghost[ghost.id]:
+                    # Increase danger for eaten ghosts during powerup
+                    base_danger *= 1.5
+                    
+                danger += base_danger
+                
+    # Progressive danger scaling based on ghost count
+    if ghost_counts > 1:
+        # Less harsh scaling: 1.5^(n-1) instead of 2^(n-1)
+        danger *= (1.5 ** (ghost_counts - 1))
+        
+    return danger
+
+def astar_pathfinding(start, goal, level, ghosts, powerup=False):
     open_list = [Node(start)]
     closed_list = []
     goal_node = Node(goal)
@@ -70,10 +124,15 @@ def astar_pathfinding(start, goal, level):
                 continue
 
             row, col = neighbor_node.position
-            tile_bonus = 0.2 if level[row][col] == 1 else 0
-
-            neighbor_node.g = current_node.g + 1 - tile_bonus
-            neighbor_node.h = heuristic(neighbor_node.position, goal_node.position)
+            # Calculate danger cost considering powerup state
+            danger_cost = calculate_ghost_danger(neighbor_pos, ghosts, level, powerup)
+            
+            # Increased bonus for pellets, but also consider danger
+            tile_bonus = 0.5 if level[row][col] == 1 else 0
+            
+            # Base cost + danger penalty - pellet bonus
+            neighbor_node.g = current_node.g + 1 + (danger_cost * 0.5) - tile_bonus
+            neighbor_node.h = heuristic(neighbor_node.position, goal_node.position, level)
             neighbor_node.f = neighbor_node.g + neighbor_node.h
 
 
@@ -83,11 +142,42 @@ def astar_pathfinding(start, goal, level):
             open_list.append(neighbor_node)
 
     return []
+def is_ghost_in_direction(current_pos, direction, ghosts, safe_distance=3):
+    # Convert pixel position to tile position
+    num1 = (HEIGHT - 50) // 32
+    num2 = WIDTH // 30
+    player_row = current_pos[1] // num1
+    player_col = current_pos[0] // num2
+    
+    # Check direction vector
+    dir_vectors = {0: (0, 1), 1: (0, -1), 2: (-1, 0), 3: (1, 0)}
+    check_vector = dir_vectors[direction]
+    
+    # Check for ghosts in direction
+    for ghost in ghosts:
+        if not ghost.dead:
+            ghost_row = ghost.center_y // num1
+            ghost_col = ghost.center_x // num2
+            
+            # Check if ghost is in the direction we're moving
+            if (check_vector[0] != 0 and 
+                abs(ghost_row - player_row) <= safe_distance and
+                (ghost_col - player_col) * check_vector[1] > 0):
+                return True
+            if (check_vector[1] != 0 and 
+                abs(ghost_col - player_col) <= safe_distance and
+                (ghost_row - player_row) * check_vector[0] > 0):
+                return True
+    return False
+
 pygame.init()
 
 # Global variables for pathfinding
 pacman_pixel_path = []
 PACMAN_SPEED = 2
+SPEED_BOOST_FACTOR = 1.5  # Base speed multiplier when ghosts are nearby
+PANIC_BOOST_FACTOR = 2.0  # Higher speed multiplier when multiple ghosts are nearby
+DANGER_RADIUS = 150  # Distance to consider a ghost "nearby"
 
 def path_to_pixel_path(tile_path, HEIGHT, WIDTH):
     """Convert tile coordinates to pixel coordinates"""
@@ -105,10 +195,10 @@ def find_power_pellet(level, current_pos, search_radius=10):
     height = len(level)
     width = len(level[0])
     
-    start_row = max(0, current_pos[0] - search_radius)
-    end_row = min(height, current_pos[0] + search_radius)
-    start_col = max(0, current_pos[1] - search_radius)
-    end_col = min(width, current_pos[1] + search_radius)
+    start_row = max(0, int(current_pos[0] - search_radius))
+    end_row = min(height, int(current_pos[0] + search_radius))
+    start_col = max(0, int(current_pos[1] - search_radius))
+    end_col = min(width, int(current_pos[1] + search_radius))
     
     best_power = None
     min_distance = float('inf')
@@ -154,10 +244,10 @@ def find_closest_pellet(level, current_pos):
     width = len(level[0])
     search_radius = 10
     
-    start_row = max(0, current_pos[0] - search_radius)
-    end_row = min(height, current_pos[0] + search_radius)
-    start_col = max(0, current_pos[1] - search_radius)
-    end_col = min(width, current_pos[1] + search_radius)
+    start_row = max(0, int(current_pos[0] - search_radius))
+    end_row = min(height, int(current_pos[0] + search_radius))
+    start_col = max(0, int(current_pos[1] - search_radius))
+    end_col = min(width, int(current_pos[1] + search_radius))
     
     best_target = None
     min_distance = float('inf')
@@ -184,25 +274,65 @@ def find_closest_pellet(level, current_pos):
     return best_target
 
 def find_priority_target(level, current_pos, ghosts, powerup):
-    """Determine highest priority target based on game state"""
-    # Check if there are any pellets left
-    pellets_exist = any(cell in (1, 2) for row in level for cell in row)
-    if not pellets_exist:
-        return None
+    """Determine highest priority target based on game state with improved pellet collection"""
+    if not any(cell in (1, 2) for row in level for cell in row):
+        return None  # No pellets left
         
     if powerup:
-        # During powerup, target closest vulnerable ghost
-        target = find_closest_ghost(ghosts, current_pos)
-        if target:
-            return target
+        # During powerup, prioritize closest vulnerable ghost
+        ghost_target = find_closest_ghost(ghosts, current_pos)
+        if ghost_target:
+            return ghost_target
             
-    # Look for power pellets first
-    target = find_power_pellet(level, current_pos)
-    if target:
-        return target
+    # Look for power pellets if ghosts are nearby
+    if any(is_ghost_nearby(ghost, current_pos, danger_radius=5) for ghost in ghosts):
+        power_target = find_power_pellet(level, current_pos)
+        if power_target:
+            return power_target
+    
+    # Look for pellet clusters
+    pellet_cluster = find_densest_pellet_cluster(level, current_pos)
+    if pellet_cluster:
+        return pellet_cluster
         
-    # Finally, look for regular pellets
+    # Fallback to nearest regular pellet
     return find_closest_pellet(level, current_pos)
+
+def find_densest_pellet_cluster(level, current_pos, search_radius=5):
+    """Find center of densest pellet cluster"""
+    best_pos = None
+    max_density = 0
+    
+    for row in range(max(0, int(current_pos[0] - search_radius)), 
+                    min(len(level), int(current_pos[0] + search_radius + 1))):
+        for col in range(max(0, int(current_pos[1] - search_radius)),
+                        min(len(level[0]), int(current_pos[1] + search_radius + 1))):
+            if level[row][col] == 1:  # Regular pellet
+                density = count_nearby_pellets(level, (row, col), 3)
+                if density > max_density:
+                    max_density = density
+                    best_pos = (row, col)
+                    
+    return best_pos
+
+def count_nearby_pellets(level, pos, radius):
+    """Count pellets within radius of position"""
+    count = 0
+    for i in range(-radius, radius + 1):
+        for j in range(-radius, radius + 1):
+            row = pos[0] + i
+            col = pos[1] + j
+            if (0 <= row < len(level) and 0 <= col < len(level[0]) 
+                and level[row][col] == 1):
+                count += 1
+    return count
+
+def is_ghost_nearby(ghost, pos, danger_radius):
+    """Check if ghost is within danger radius"""
+    ghost_row = ghost.center_y // ((HEIGHT - 50) // 32)
+    ghost_col = ghost.center_x // (WIDTH // 30)
+    dist = abs(pos[0] - ghost_row) + abs(pos[1] - ghost_col)
+    return dist <= danger_radius
 
 def autonomous_pacman_move(player_x, player_y, level, HEIGHT, WIDTH, ghosts):
     global pacman_pixel_path, powerup
@@ -220,8 +350,8 @@ def autonomous_pacman_move(player_x, player_y, level, HEIGHT, WIDTH, ghosts):
     num2 = WIDTH // 30
     center_x = player_x + 23
     center_y = player_y + 24
-    player_row = center_y // num1
-    player_col = center_x // num2
+    player_row = int(center_y // num1)
+    player_col = int(center_x // num2)
 
     # Identify current target
     target = find_priority_target(level, (player_row, player_col), ghosts, powerup)
@@ -246,7 +376,7 @@ def autonomous_pacman_move(player_x, player_y, level, HEIGHT, WIDTH, ghosts):
         need_repath = True
 
     if need_repath and current_target_tile:
-        tile_path = astar_pathfinding((player_row, player_col), current_target_tile, level)
+        tile_path = astar_pathfinding((player_row, player_col), current_target_tile, level, ghosts, powerup)
         if tile_path:
             pacman_pixel_path = path_to_pixel_path(tile_path, HEIGHT, WIDTH)
             autonomous_pacman_move.last_target_tile = current_target_tile
@@ -256,6 +386,51 @@ def autonomous_pacman_move(player_x, player_y, level, HEIGHT, WIDTH, ghosts):
 
     # Follow path if available
     if pacman_pixel_path:
+        # First check for ghosts before any movement
+        if is_ghost_in_direction((player_x, player_y), 
+                               autonomous_pacman_move.current_direction,
+                               ghosts):
+            # Get opposite direction and move immediately
+            reverse_dir = {0: 1, 1: 0, 2: 3, 3: 2}[autonomous_pacman_move.current_direction]
+            
+            # Immediately move in opposite direction
+            # Calculate ghost proximity and density for emergency escape
+            nearby_ghosts = sum(1 for ghost in ghosts if (
+                not ghost.dead and 
+                abs(ghost.center_x - player_x) < DANGER_RADIUS and 
+                abs(ghost.center_y - player_y) < DANGER_RADIUS
+            ))
+            
+            # Dynamic speed calculation based on threat level
+            if nearby_ghosts >= 3:
+                escape_speed = PACMAN_SPEED * PANIC_BOOST_FACTOR  # Maximum speed when surrounded
+            elif nearby_ghosts >= 1:
+                escape_speed = PACMAN_SPEED * SPEED_BOOST_FACTOR  # Medium speed boost with fewer ghosts
+            else:
+                escape_speed = PACMAN_SPEED  # Normal speed when safe
+            
+            if reverse_dir == 0:  # RIGHT
+                player_x += escape_speed
+            elif reverse_dir == 1:  # LEFT
+                player_x -= escape_speed
+            elif reverse_dir == 2:  # UP
+                player_y -= escape_speed
+            else:  # DOWN
+                player_y += escape_speed
+                
+            # Update direction and clear path
+            autonomous_pacman_move.current_direction = reverse_dir
+            pacman_pixel_path = []
+            
+            # Handle wraparound
+            if player_x > 900:
+                player_x = -47
+            elif player_x < -50:
+                player_x = 897
+                
+            return player_x, player_y, autonomous_pacman_move.current_direction
+            
+        # If no ghost detected, continue with normal path following
         target_x, target_y = pacman_pixel_path[0]
         dx, dy = target_x - player_x, target_y - player_y
 
@@ -268,10 +443,25 @@ def autonomous_pacman_move(player_x, player_y, level, HEIGHT, WIDTH, ghosts):
             player_x, player_y = target_x, target_y
             pacman_pixel_path.pop(0)
         else:
+            # Calculate ghost proximity and density for normal movement
+            nearby_ghosts = sum(1 for ghost in ghosts if (
+                not ghost.dead and 
+                abs(ghost.center_x - player_x) < DANGER_RADIUS and 
+                abs(ghost.center_y - player_y) < DANGER_RADIUS
+            ))
+            
+            # Dynamic speed calculation
+            if nearby_ghosts >= 3:
+                current_speed = PACMAN_SPEED * PANIC_BOOST_FACTOR  # Maximum speed when surrounded
+            elif nearby_ghosts >= 1:
+                current_speed = PACMAN_SPEED * SPEED_BOOST_FACTOR  # Medium speed boost with fewer ghosts
+            else:
+                current_speed = PACMAN_SPEED  # Normal speed when safe
+            
             if dx != 0:
-                player_x += PACMAN_SPEED if dx > 0 else -PACMAN_SPEED
+                player_x += current_speed if dx > 0 else -current_speed
             if dy != 0:
-                player_y += PACMAN_SPEED if dy > 0 else -PACMAN_SPEED
+                player_y += current_speed if dy > 0 else -current_speed
 
         if player_x > 900:
             player_x = -47
@@ -372,63 +562,63 @@ class Ghost:
         num2 = (WIDTH // 30)
         num3 = 15
         self.turns = [False, False, False, False]
-        if 0 < self.center_x // 30 < 29:
-            if level[(self.center_y - num3) // num1][self.center_x // num2] == 9:
+        if 0 < int(self.center_x // 30) < 29:
+            if level[int((self.center_y - num3) // num1)][int(int(self.center_x // num2))] == 9:
                 self.turns[2] = True
-            if level[self.center_y // num1][(self.center_x - num3) // num2] < 3 \
-                    or (level[self.center_y // num1][(self.center_x - num3) // num2] == 9 and (
+            if level[int(self.center_y // num1)][int((self.center_x - num3) // num2)] < 3 \
+                    or (level[int(self.center_y // num1)][int((self.center_x - num3) // num2)] == 9 and (
                     self.in_box or self.dead)):
                 self.turns[1] = True
-            if level[self.center_y // num1][(self.center_x + num3) // num2] < 3 \
-                    or (level[self.center_y // num1][(self.center_x + num3) // num2] == 9 and (
+            if level[int(self.center_y // num1)][int((self.center_x + num3) // num2)] < 3 \
+                    or (level[int(self.center_y // num1)][int((self.center_x + num3) // num2)] == 9 and (
                     self.in_box or self.dead)):
                 self.turns[0] = True
-            if level[(self.center_y + num3) // num1][self.center_x // num2] < 3 \
-                    or (level[(self.center_y + num3) // num1][self.center_x // num2] == 9 and (
+            if level[int((self.center_y + num3) // num1)][int(self.center_x // num2)] < 3 \
+                    or (level[int((self.center_y + num3) // num1)][int(self.center_x // num2)] == 9 and (
                     self.in_box or self.dead)):
                 self.turns[3] = True
-            if level[(self.center_y - num3) // num1][self.center_x // num2] < 3 \
-                    or (level[(self.center_y - num3) // num1][self.center_x // num2] == 9 and (
+            if level[int((self.center_y - num3) // num1)][int(self.center_x // num2)] < 3 \
+                    or (level[int((self.center_y - num3) // num1)][int(self.center_x // num2)] == 9 and (
                     self.in_box or self.dead)):
                 self.turns[2] = True
 
             if self.direction == 2 or self.direction == 3:
                 if 12 <= self.center_x % num2 <= 18:
-                    if level[(self.center_y + num3) // num1][self.center_x // num2] < 3 \
-                            or (level[(self.center_y + num3) // num1][self.center_x // num2] == 9 and (
+                    if level[int((self.center_y + num3) // num1)][int(self.center_x // num2)] < 3 \
+                            or (level[int((self.center_y + num3) // num1)][int(self.center_x // num2)] == 9 and (
                             self.in_box or self.dead)):
                         self.turns[3] = True
-                    if level[(self.center_y - num3) // num1][self.center_x // num2] < 3 \
-                            or (level[(self.center_y - num3) // num1][self.center_x // num2] == 9 and (
+                    if level[int((self.center_y - num3) // num1)][int(self.center_x // num2)] < 3 \
+                            or (level[int((self.center_y - num3) // num1)][int(self.center_x // num2)] == 9 and (
                             self.in_box or self.dead)):
                         self.turns[2] = True
                 if 12 <= self.center_y % num1 <= 18:
-                    if level[self.center_y // num1][(self.center_x - num2) // num2] < 3 \
-                            or (level[self.center_y // num1][(self.center_x - num2) // num2] == 9 and (
+                    if level[int(self.center_y // num1)][int((self.center_x - num2) // num2)] < 3 \
+                            or (level[int(self.center_y // num1)][int((self.center_x - num2) // num2)] == 9 and (
                             self.in_box or self.dead)):
                         self.turns[1] = True
-                    if level[self.center_y // num1][(self.center_x + num2) // num2] < 3 \
-                            or (level[self.center_y // num1][(self.center_x + num2) // num2] == 9 and (
+                    if level[int(self.center_y // num1)][int((self.center_x + num2) // num2)] < 3 \
+                            or (level[int(self.center_y // num1)][int((self.center_x + num2) // num2)] == 9 and (
                             self.in_box or self.dead)):
                         self.turns[0] = True
 
             if self.direction == 0 or self.direction == 1:
                 if 12 <= self.center_x % num2 <= 18:
-                    if level[(self.center_y + num3) // num1][self.center_x // num2] < 3 \
-                            or (level[(self.center_y + num3) // num1][self.center_x // num2] == 9 and (
+                    if level[int((self.center_y + num3) // num1)][int(self.center_x // num2)] < 3 \
+                            or (level[int((self.center_y + num3) // num1)][int(self.center_x // num2)] == 9 and (
                             self.in_box or self.dead)):
                         self.turns[3] = True
-                    if level[(self.center_y - num3) // num1][self.center_x // num2] < 3 \
-                            or (level[(self.center_y - num3) // num1][self.center_x // num2] == 9 and (
+                    if level[int((self.center_y - num3) // num1)][int(self.center_x // num2)] < 3 \
+                            or (level[int((self.center_y - num3) // num1)][int(self.center_x // num2)] == 9 and (
                             self.in_box or self.dead)):
                         self.turns[2] = True
                 if 12 <= self.center_y % num1 <= 18:
-                    if level[self.center_y // num1][(self.center_x - num3) // num2] < 3 \
-                            or (level[self.center_y // num1][(self.center_x - num3) // num2] == 9 and (
+                    if level[int(self.center_y // num1)][int((self.center_x - num3) // num2)] < 3 \
+                            or (level[int(self.center_y // num1)][int((self.center_x - num3) // num2)] == 9 and (
                             self.in_box or self.dead)):
                         self.turns[1] = True
-                    if level[self.center_y // num1][(self.center_x + num3) // num2] < 3 \
-                            or (level[self.center_y // num1][(self.center_x + num3) // num2] == 9 and (
+                    if level[int(self.center_y // num1)][int((self.center_x + num3) // num2)] < 3 \
+                            or (level[int(self.center_y // num1)][int((self.center_x + num3) // num2)] == 9 and (
                             self.in_box or self.dead)):
                         self.turns[0] = True
         else:
@@ -1013,11 +1203,11 @@ def check_collisions(scor, power, power_count, eaten_ghosts):
     num1 = (HEIGHT - 50) // 32
     num2 = WIDTH // 30
     if 0 < player_x < 870:
-        if level[center_y // num1][center_x // num2] == 1:
-            level[center_y // num1][center_x // num2] = 0
+        if level[int(center_y // num1)][int(center_x // num2)] == 1:
+            level[int(center_y // num1)][int(center_x // num2)] = 0
             scor += 10
-        if level[center_y // num1][center_x // num2] == 2:
-            level[center_y // num1][center_x // num2] = 0
+        if level[int(center_y // num1)][int(center_x // num2)] == 2:
+            level[int(center_y // num1)][int(center_x // num2)] = 0
             scor += 50
             power = True
             power_count = 0
@@ -1076,41 +1266,41 @@ def check_position(centerx, centery):
     num2 = (WIDTH // 30)
     num3 = 15
     # check collisions based on center x and center y of player +/- fudge number
-    if centerx // 30 < 29:
+    if int(centerx // 30) < 29:
         if direction == 0:
-            if level[centery // num1][(centerx - num3) // num2] < 3:
+            if level[int(centery // num1)][int((centerx - num3) // num2)] < 3:
                 turns[1] = True
         if direction == 1:
-            if level[centery // num1][(centerx + num3) // num2] < 3:
+            if level[int(centery // num1)][int((centerx + num3) // num2)] < 3:
                 turns[0] = True
         if direction == 2:
-            if level[(centery + num3) // num1][centerx // num2] < 3:
+            if level[int((centery + num3) // num1)][int(centerx // num2)] < 3:
                 turns[3] = True
         if direction == 3:
-            if level[(centery - num3) // num1][centerx // num2] < 3:
+            if level[int((centery - num3) // num1)][int(centerx // num2)] < 3:
                 turns[2] = True
 
         if direction == 2 or direction == 3:
             if 12 <= centerx % num2 <= 18:
-                if level[(centery + num3) // num1][centerx // num2] < 3:
+                if level[int((centery + num3) // num1)][int(centerx // num2)] < 3:
                     turns[3] = True
-                if level[(centery - num3) // num1][centerx // num2] < 3:
+                if level[int((centery - num3) // num1)][int(centerx // num2)] < 3:
                     turns[2] = True
             if 12 <= centery % num1 <= 18:
-                if level[centery // num1][(centerx - num2) // num2] < 3:
+                if level[int(centery // num1)][int((centerx - num2) // num2)] < 3:
                     turns[1] = True
-                if level[centery // num1][(centerx + num2) // num2] < 3:
+                if level[int(centery // num1)][int((centerx + num2) // num2)] < 3:
                     turns[0] = True
         if direction == 0 or direction == 1:
             if 12 <= centerx % num2 <= 18:
-                if level[(centery + num1) // num1][centerx // num2] < 3:
+                if level[int((centery + num3) // num1)][int(centerx // num2)] < 3:
                     turns[3] = True
-                if level[(centery - num1) // num1][centerx // num2] < 3:
+                if level[int((centery - num3) // num1)][int(centerx // num2)] < 3:
                     turns[2] = True
             if 12 <= centery % num1 <= 18:
-                if level[centery // num1][(centerx - num3) // num2] < 3:
+                if level[int(centery // num1)][int((centerx - num3) // num2)] < 3:
                     turns[1] = True
-                if level[centery // num1][(centerx + num3) // num2] < 3:
+                if level[int(centery // num1)][int((centerx + num3) // num2)] < 3:
                     turns[0] = True
     else:
         turns[0] = True
