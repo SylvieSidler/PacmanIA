@@ -718,7 +718,8 @@ def newGame() :
 
 ## FIN MODIFS
 
-def draw_misc():
+# affichage : score, vies restantes, powerup et game over
+def draw_misc(): 
     score_text = font.render(f'Score: {score}', True, 'white')
     screen.blit(score_text, (10, 920))
     if powerup:
@@ -1272,7 +1273,13 @@ while run:
         pygame.quit()  # Close Pacman completely
         import astar
         astar.start_game()  # Run A*
-        run = False  # End Pacman game loop after A* closes     
+        run = True  # End Pacman game loop after A* closes     
+    if menu.should_launch_ucs(): # Dijkstra UCS
+        print("\nLaunching UCS...\n")
+        pygame.quit()  
+        import UCSpacman
+        UCSpacman.start_game() 
+        run = True  # Continue Pacman game loop after UCS closes        
 #--------------------------------------------------#
     pygame.display.flip()
 pygame.quit()

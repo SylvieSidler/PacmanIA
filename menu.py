@@ -53,6 +53,9 @@ class Menu:
                     if algorithm == 'A*':
                         # Replace pygame.display.quit() with:
                         self.launch_astar = True
+                    elif algorithm == 'Dijkstra UCS':
+                        # Replace pygame.display.quit() with:
+                        self.launch_ucs = True
                     else:
                         self.message = f"{algorithm} algorithm has been chosen"
                         self.message_timer = 60

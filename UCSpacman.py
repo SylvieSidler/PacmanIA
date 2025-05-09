@@ -8,8 +8,6 @@ from ucs import *
 
 # Constants
 PACMAN_SPEED = 2
-WIDTH = 900
-HEIGHT = 950
 BOX_CENTER = (440, 438)  # Center coordinates for ghost revival
 BOX_ENTRANCE = (400, 100)  # Target point above box for better navigation
 
@@ -51,12 +49,6 @@ dead_img = pygame.transform.scale(pygame.image.load(f'assets/ghost_images/dead.p
 
 flicker = False
 # R, L, U, D
-turns_allowed = [False, False, False, False] # Right, Left, Up, Down
-direction_command = 0
-player_speed = 2
-score = 0
-moving = False
-ghost_speeds = [2, 2, 2, 2]
 
 
 def start_game():
@@ -65,11 +57,11 @@ def start_game():
     global blinky, inky, pinky, clyde # the ghosts
     global menu, screen, counter, flicker, startup_counter # menu and game state
     global game_over, game_won, level, lives, score # game state
-    global center_x, center_y, player_x, player_y
+    global center_x, center_y
     global blinky_dead, inky_dead, pinky_dead, clyde_dead, blinky_box, inky_box, clyde_box, pinky_box
     global direction, direction_command, blinky_direction, inky_direction, pinky_direction, clyde_direction # directions
     global blinky_x, inky_x, pinky_x, clyde_x, blinky_y, inky_y, pinky_y, clyde_y # positions
-
+    global turns_allowed
     # Initialize game components
 
     pygame.init()
@@ -85,7 +77,8 @@ def start_game():
     fps = 60
     score = 0
     lives = 3
-    eaten_ghost = [False, False, False, False]
+    eaten_ghost = [False, False, False, False] # Blinky, Inky, Pinky, Clyde
+    turns_allowed = [False, False, False, False] # Right, Left, Up, Down
     powerup = False
     power_counter = 0
     counter = 0
@@ -95,7 +88,7 @@ def start_game():
 
     # initialise positions & directions
     direction_command = 0
-    player_x = 450
+    player_x = 480
     player_y = 663
     direction = 0
     blinky_x = 56
@@ -133,6 +126,7 @@ def start_game():
     inky = Ghost(440, 388, (player_x, player_y), 2, inky_img, 2, False, False, 1)
     clyde = Ghost(440, 438, (player_x, player_y), 2, clyde_img, 2, False, False, 3)
 
+    # global run
     run = True
     while run:
 
@@ -191,7 +185,7 @@ def start_game():
                 game_won = False
     
         player_circle = pygame.draw.circle(screen, 'black', (center_x, center_y), 20, 2)
-        draw_player()
+        draw_player(player_x, player_y, direction)
         blinky = Ghost(blinky_x, blinky_y, targets[0], ghost_speeds[0], blinky_img, blinky_direction, blinky_dead,
                        blinky_box, 0)
         inky = Ghost(inky_x, inky_y, targets[1], ghost_speeds[1], inky_img, inky_direction, inky_dead,
@@ -201,11 +195,12 @@ def start_game():
         clyde = Ghost(clyde_x, clyde_y, targets[3], ghost_speeds[3], clyde_img, clyde_direction, clyde_dead,
                       clyde_box, 3)
         draw_misc()
-        targets = get_targets(blinky_x, blinky_y, inky_x, inky_y, pinky_x, pinky_y, clyde_x, clyde_y)
+        targets = get_targets(blinky_x, blinky_y, inky_x, inky_y, pinky_x, pinky_y, clyde_x, clyde_y, player_x, player_y, powerup)
     
         turns_allowed = check_position(center_x, center_y)
         if moving:
-            player_x, player_y = move_player(player_x, player_y)
+            player_x, player_y, direction = move_player(player_x, player_y, turns_allowed)
+            print("\n-- LOOP -- Player position: ", player_x, player_y, " & direction : ", direction)
             if not blinky_dead and not blinky.in_box:
                 blinky_x, blinky_y, blinky_direction = blinky.move_blinky()
             else:
@@ -219,7 +214,7 @@ def start_game():
             else:
                 inky_x, inky_y, inky_direction = inky.move_clyde()
             clyde_x, clyde_y, clyde_direction = clyde.move_clyde()
-        score, powerup, power_counter, eaten_ghost = check_collisions(score, powerup, power_counter, eaten_ghost)
+        score, powerup, power_counter, eaten_ghost = check_collisions(score, powerup, power_counter, eaten_ghost, player_x)
         # add to if not powerup to check if eaten ghosts
         if not powerup:
             if (player_circle.colliderect(blinky.rect) and not blinky.dead) or \
@@ -1136,7 +1131,8 @@ def draw_misc():
         screen.blit(gameover_text, (100, 300))
 
 
-def check_collisions(scor, power, power_count, eaten_ghosts):
+def check_collisions(scor, power, power_count, eaten_ghosts, player_x):
+    # check if player is on a pellet or power pellet
     num1 = (HEIGHT - 50) // 32
     num2 = WIDTH // 30
     if 0 < player_x < 870:
@@ -1185,7 +1181,7 @@ def draw_board():
                                  (j * num2 + num2, i * num1 + (0.5 * num1)), 3)
 
 
-def draw_player():
+def draw_player(player_x, player_y, direction):
     # 0-RIGHT, 1-LEFT, 2-UP, 3-DOWN
     if direction == 0:
         screen.blit(player_images[counter // 5], (player_x, player_y))
@@ -1198,46 +1194,55 @@ def draw_player():
 
 
 def check_position(centerx, centery):
+    """check if player can turn in a certain direction
+    boolean [right, left, up, down]"""
     turns = [False, False, False, False]
-    num1 = (HEIGHT - 50) // 32
-    num2 = (WIDTH // 30)
-    num3 = 15
+    height = (HEIGHT - 50) // 32
+    width = (WIDTH // 30)
+    fudge = 15
     # check collisions based on center x and center y of player +/- fudge number
-    if centerx // 30 < 29:
+    # print("centerx, centery : ", centerx, centery)
+    # print("direction : ", direction)
+    if centerx // 30 < 29: # 
         if direction == 0:
-            if level[centery // num1][(centerx - num3) // num2] < 3:
+            if level[centery // height][(centerx - fudge) // width] < 3:
+                # print("hey")
                 turns[1] = True
         if direction == 1:
-            if level[centery // num1][(centerx + num3) // num2] < 3:
+            if level[centery // height][(centerx + fudge) // width] < 3:
                 turns[0] = True
         if direction == 2:
-            if level[(centery + num3) // num1][centerx // num2] < 3:
+            if level[(centery + fudge) // height][centerx // width] < 3:
                 turns[3] = True
         if direction == 3:
-            if level[(centery - num3) // num1][centerx // num2] < 3:
+            if level[(centery - fudge) // height][centerx // width] < 3:
                 turns[2] = True
 
         if direction == 2 or direction == 3:
-            if 12 <= centerx % num2 <= 18:
-                if level[(centery + num3) // num1][centerx // num2] < 3:
+            if 12 <= centerx % width <= 18:
+                # print("UD-heyX")
+                if level[(centery + fudge) // height][centerx // width] < 3:
                     turns[3] = True
-                if level[(centery - num3) // num1][centerx // num2] < 3:
+                if level[(centery - fudge) // height][centerx // width] < 3:
                     turns[2] = True
-            if 12 <= centery % num1 <= 18:
-                if level[centery // num1][(centerx - num2) // num2] < 3:
+            if 12 <= centery % height <= 18:
+                # print("UD-heyY")
+                if level[centery // height][(centerx - width) // width] < 3:
                     turns[1] = True
-                if level[centery // num1][(centerx + num2) // num2] < 3:
+                if level[centery // height][(centerx + width) // width] < 3:
                     turns[0] = True
         if direction == 0 or direction == 1:
-            if 12 <= centerx % num2 <= 18:
-                if level[(centery + num1) // num1][centerx // num2] < 3:
+            if 12 <= centerx % width <= 18:
+                # print("LR-heyX")
+                if level[(centery + height) // height][centerx // width] < 3:
                     turns[3] = True
-                if level[(centery - num1) // num1][centerx // num2] < 3:
+                if level[(centery - height) // height][centerx // width] < 3:
                     turns[2] = True
-            if 12 <= centery % num1 <= 18:
-                if level[centery // num1][(centerx - num3) // num2] < 3:
+            if 12 <= centery % height <= 18:
+                # print("LR-heyY")
+                if level[centery // height][(centerx - fudge) // width] < 3:
                     turns[1] = True
-                if level[centery // num1][(centerx + num3) // num2] < 3:
+                if level[centery // height][(centerx + fudge) // width] < 3:
                     turns[0] = True
     else:
         turns[0] = True
@@ -1246,45 +1251,81 @@ def check_position(centerx, centery):
     return turns
 
 
-def move_playerOLD(play_x, play_y):
+def move_player_OLD(play_x, play_y):
     # r, l, u, d
     if direction == 0 and turns_allowed[0]:
-        play_x += player_speed
+        play_x += PACMAN_SPEED
     elif direction == 1 and turns_allowed[1]:
-        play_x -= player_speed
+        play_x -= PACMAN_SPEED
     if direction == 2 and turns_allowed[2]:
-        play_y -= player_speed
+        play_y -= PACMAN_SPEED
     elif direction == 3 and turns_allowed[3]:
-        play_y += player_speed
+        play_y += PACMAN_SPEED
     return play_x, play_y
 
-def move_player(play_x, play_y):
-    height = (HEIGHT - 50)//32
-    width = WIDTH//30
-    currentPos = (play_y//height, play_x//width)
+def move_player(play_x, play_y, turns_allowed):
+    direction = 5555 
+    print("\n")
+    print("BEFORE : play_x =", play_x, "\t& play_y =", play_y)
+
+    # Calculate current tile position
+    num1 = (HEIGHT - 50) // 32
+    num2 = WIDTH // 30
+    center_x = play_x + 23
+    center_y = play_y + 24
+    player_col = (center_x + (num2//2)) // num2
+    player_row = (center_y + (num1//2)) // num1
+    currentPos = (player_col, player_row)
+    print(f"Pixels: ({play_x}, {play_y}) -> Board: {currentPos}")
+
     path = ucs(currentPos, level)
-    print(path)
 
     if not path or len(path) == 1:
-        print("please no")
-        return play_x, play_y
+        print("---------- please no ----------")
+        return play_x, play_y, 0
+    
     else : 
-        next_pos = path[1]
-        target_x = next_pos[0] * width
-        target_y = next_pos[1] * height
+        print("\npath : ", path)
+        print(transfToBoardDirection(path))
+
+        path = transfPathToPixel(path)
+        targetX, targetY = path[1]
+        dx = targetX - currentPos[0]
+        dy = targetY - currentPos[1]
+
+        print(path)
+        print("targetX, targetY : ", targetX, targetY)
+        print("dx, dy : ", dx, dy)
+        print("Right, Left, Up, Down = ", turns_allowed)
 
         # Move towards target position
-        if target_x > play_x and turns_allowed[0]:
-            play_x += player_speed
-        elif target_x < play_x and turns_allowed[1]:
-            play_x -= player_speed
-        if target_y > play_y and turns_allowed[3]:
-            play_y += player_speed
-        elif target_y < play_y and turns_allowed[2]:
-            play_y -= player_speed
-    return play_x, play_y
+        if dx > 0 and turns_allowed[0]: # right
+            direction = 0
+            play_x += PACMAN_SPEED
+            print("------------- right ", play_x)
+        elif dy < 0 and turns_allowed[1]: # left
+            direction = 1
+            play_x -= PACMAN_SPEED
+            print("------------- left", play_x)
+        if dy > 0 and turns_allowed[2]: # up
+            direction = 2 
+            play_y -= PACMAN_SPEED
+            print("------------- up", play_x)
+        elif dy < 0 and turns_allowed[3]: # down
+            direction = 3
+            play_y += PACMAN_SPEED
+            print("------------- down", play_x)
 
-def get_targets(blink_x, blink_y, ink_x, ink_y, pink_x, pink_y, clyd_x, clyd_y):
+        if play_x > 900:
+            play_x = -47
+        elif play_x < -50:
+            play_x = 897
+        # global run
+        # run = False
+        print("AFTER : play_x =", play_x, "\t& play_y =", play_y, "\t& direction =", direction)
+    return play_x, play_y, direction
+
+def get_targets(blink_x, blink_y, ink_x, ink_y, pink_x, pink_y, clyd_x, clyd_y, player_x, player_y, powerup):
     if player_x < 450:
         runaway_x = 900
     else:
