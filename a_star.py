@@ -15,8 +15,10 @@ WIDTH = 900
 HEIGHT = 950
 screen = pygame.display.set_mode([WIDTH, HEIGHT])
 
-# Node class for A*
+# Classe Node (Noeud) pour l'algorithme A*
+# Stocke les informations de chaque position explorée pendant la recherche
 class Node:
+    """Représente un noeud dans l'arbre de recherche A* avec sa position et ses coûts"""
     def __init__(self, position, parent=None):
         self.position = position  # (row, col)
         self.parent = parent
@@ -27,8 +29,10 @@ class Node:
     def __eq__(self, other):
         return self.position == other.position
 
-# Enhanced heuristic function that considers pellets
+# Fonction heuristique pour l'algorithme A*
+# Calcule la distance et ajoute un bonus pour les pac-gommes à proximité
 def heuristic(pos0, pos1, level):
+    """Calcule une estimation du coût entre deux positions en favorisant les chemins avec pac-gommes"""
     # Base Manhattan distance
     base_h = abs(pos0[0] - pos1[0]) + abs(pos0[1] - pos1[1])
     
@@ -47,8 +51,10 @@ def heuristic(pos0, pos1, level):
     # Reduce base cost based on nearby pellets
     return base_h - (pellet_bonus * 0.5)  # Pellet influence factor
 
-# Get valid neighbors
+# Recherche des positions accessibles autour d'un point
+# Vérifie les quatre directions cardinales pour trouver les déplacements possibles
 def get_neighbors(position, level):
+    """Renvoie les positions adjacentes accessibles sur la grille de jeu"""
     neighbors = []
     row, col = position
     directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]
@@ -60,9 +66,10 @@ def get_neighbors(position, level):
                 neighbors.append((new_row, new_col))
     return neighbors
 
-# A* pathfinding algorithm
+# Calcul du niveau de danger des fantômes
+# Évalue le risque basé sur la proximité des fantômes et leur état (effrayé/normal)
 def calculate_ghost_danger(position, ghosts, level, powerup=False):
-    """Calculate danger level based on ghost proximity and state"""
+    """Calcule le niveau de danger en fonction de la proximité et l'état des fantômes"""
     danger = 0
     ghost_counts = 0
     search_radius = 3
@@ -100,7 +107,12 @@ def calculate_ghost_danger(position, ghosts, level, powerup=False):
         
     return danger
 
+# Algorithme de recherche de chemin A*
+# Trouve le chemin optimal en évitant les fantômes et en collectant les pac-gommes
+# Algorithme A* de recherche de chemin
+# Calcule le meilleur chemin en tenant compte des dangers et des récompenses
 def astar_pathfinding(start, goal, level, ghosts, powerup=False):
+    """Trouve le chemin optimal en évitant les fantômes et collectant les pac-gommes"""
     open_list = [Node(start)]
     closed_list = []
     goal_node = Node(goal)
@@ -142,8 +154,11 @@ def astar_pathfinding(start, goal, level, ghosts, powerup=False):
             open_list.append(neighbor_node)
 
     return []
+# Détecte la présence d'un fantôme dans la direction du déplacement
+# Permet l'évitement proactif des collisions avec les fantômes
 def is_ghost_in_direction(current_pos, direction, ghosts, safe_distance=3):
-    # Convert pixel position to tile position
+    """Vérifie la présence d'un fantôme dans la direction spécifiée à une distance de sécurité"""
+    # Conversion de la position en pixels vers la position en tuiles
     num1 = (HEIGHT - 50) // 32
     num2 = WIDTH // 30
     player_row = current_pos[1] // num1
@@ -172,15 +187,21 @@ def is_ghost_in_direction(current_pos, direction, ghosts, safe_distance=3):
 
 pygame.init()
 
-# Global variables for pathfinding
+# Variables globales pour la recherche de chemin
 pacman_pixel_path = []
 PACMAN_SPEED = 2
-SPEED_BOOST_FACTOR = 1.5  # Base speed multiplier when ghosts are nearby
-PANIC_BOOST_FACTOR = 2.0  # Higher speed multiplier when multiple ghosts are nearby
-DANGER_RADIUS = 150  # Distance to consider a ghost "nearby"
+SPEED_BOOST_FACTOR = 1.5  # Multiplicateur de vitesse de base quand des fantômes sont proches
+PANIC_BOOST_FACTOR = 2.0  # Multiplicateur de vitesse élevé quand plusieurs fantômes sont proches
+DANGER_RADIUS = 150  # Distance à laquelle un fantôme est considéré comme proche
 
+# Conversion des coordonnées de tuiles en coordonnées de pixels
+# Transforme le chemin de l'algorithme A* en positions réelles à l'écran
+# Conversion des coordonnées de tuiles en positions réelles
+# Permet de transformer les positions A* en coordonnées d'affichage
+# Conversion des coordonnées de tuiles en pixels pour l'affichage
+# Permet d'adapter le chemin calculé aux dimensions de l'écran
 def path_to_pixel_path(tile_path, HEIGHT, WIDTH):
-    """Convert tile coordinates to pixel coordinates"""
+    """Convertit les coordonnées de tuiles en positions pixels à l'écran"""
     num1 = (HEIGHT - 50) // 32
     num2 = WIDTH // 30
     pixel_path = []
@@ -190,8 +211,12 @@ def path_to_pixel_path(tile_path, HEIGHT, WIDTH):
         pixel_path.append((pixel_x, pixel_y))
     return pixel_path
 
+# Recherche la super pac-gomme la plus proche
+# Utilise une recherche locale puis globale si nécessaire
+# Recherche la super pac-gomme la plus proche
+# Commence par chercher localement puis étend à tout le niveau si nécessaire
 def find_power_pellet(level, current_pos, search_radius=10):
-    """Find nearest power pellet"""
+    """Trouve la super pac-gomme la plus proche"""
     height = len(level)
     width = len(level[0])
     
@@ -224,8 +249,12 @@ def find_power_pellet(level, current_pos, search_radius=10):
     
     return best_power
 
+# Trouve le fantôme vulnérable le plus proche
+# Utilisé quand Pac-Man est en mode super-puissance
+# Trouve le fantôme vulnérable le plus proche 
+# Permet de cibler les fantômes mangeables pendant le mode super-puissance
 def find_closest_ghost(ghosts, current_pos, num1=((HEIGHT - 50) // 32), num2=(WIDTH // 30)):
-    """Find nearest vulnerable ghost"""
+    """Trouve le fantôme vulnérable le plus proche"""
     closest = None
     min_dist = float('inf')
     for ghost in ghosts:
@@ -238,8 +267,10 @@ def find_closest_ghost(ghosts, current_pos, num1=((HEIGHT - 50) // 32), num2=(WI
                 closest = (ghost_row, ghost_col)
     return closest
 
+# Trouve la pac-gomme normale la plus proche
+# Utilise une recherche locale puis globale si nécessaire
 def find_closest_pellet(level, current_pos):
-    """Find nearest regular pellet"""
+    """Trouve la pac-gomme normale la plus proche"""
     height = len(level)
     width = len(level[0])
     search_radius = 10
@@ -273,8 +304,10 @@ def find_closest_pellet(level, current_pos):
     
     return best_target
 
+# Détermine la cible prioritaire pour Pac-Man
+# Choisit entre fantômes, pac-gommes et super pac-gommes selon la situation
 def find_priority_target(level, current_pos, ghosts, powerup):
-    """Determine highest priority target based on game state with improved pellet collection"""
+    """Détermine la cible prioritaire selon l'état du jeu et optimise la collecte de pac-gommes"""
     if not any(cell in (1, 2) for row in level for cell in row):
         return None  # No pellets left
         
@@ -298,8 +331,10 @@ def find_priority_target(level, current_pos, ghosts, powerup):
     # Fallback to nearest regular pellet
     return find_closest_pellet(level, current_pos)
 
+# Trouve la zone avec la plus grande concentration de pac-gommes
+# Permet une collecte plus efficace des pac-gommes en ciblant les zones denses
 def find_densest_pellet_cluster(level, current_pos, search_radius=5):
-    """Find center of densest pellet cluster"""
+    """Trouve le centre du groupe de pac-gommes le plus dense"""
     best_pos = None
     max_density = 0
     
@@ -315,8 +350,10 @@ def find_densest_pellet_cluster(level, current_pos, search_radius=5):
                     
     return best_pos
 
+# Compte le nombre de pac-gommes dans un rayon donné
+# Utilisé pour identifier les zones riches en pac-gommes
 def count_nearby_pellets(level, pos, radius):
-    """Count pellets within radius of position"""
+    """Compte les pac-gommes dans un rayon autour d'une position"""
     count = 0
     for i in range(-radius, radius + 1):
         for j in range(-radius, radius + 1):
@@ -327,14 +364,19 @@ def count_nearby_pellets(level, pos, radius):
                 count += 1
     return count
 
+# Vérifie si un fantôme est à proximité dangereuse du joueur
+# Utilisé pour l'évitement proactif des fantômes
 def is_ghost_nearby(ghost, pos, danger_radius):
-    """Check if ghost is within danger radius"""
+    """Vérifie si un fantôme est dans le rayon de danger"""
     ghost_row = ghost.center_y // ((HEIGHT - 50) // 32)
     ghost_col = ghost.center_x // (WIDTH // 30)
     dist = abs(pos[0] - ghost_row) + abs(pos[1] - ghost_col)
     return dist <= danger_radius
 
+# Gestion du mouvement autonome de Pac-Man
+# Implémente l'intelligence artificielle du déplacement
 def autonomous_pacman_move(player_x, player_y, level, HEIGHT, WIDTH, ghosts):
+    """Calcule et exécute le prochain mouvement autonome de Pac-Man en utilisant l'algorithme A*"""
     global pacman_pixel_path, powerup
 
     if not hasattr(autonomous_pacman_move, 'current_direction'):
@@ -1326,6 +1368,8 @@ def move_player(play_x, play_y):
     return play_x, play_y
 
 
+# Calcule les cibles pour chaque fantôme
+# Détermine où les fantômes devraient se diriger selon leur comportement
 def get_targets(blink_x, blink_y, ink_x, ink_y, pink_x, pink_y, clyd_x, clyd_y):
     if player_x < 450:
         runaway_x = 900
