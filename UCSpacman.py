@@ -1265,14 +1265,28 @@ def move_player(play_x, play_y, turns_allowed, direction):
 
     print(f"\nBEFORE : ({play_x}, {play_y}) -> Board: {currentTile} = {level[player_row][player_col]}\t& direction {direction}")
 
-    path = ucs(currentTile, level)
+    # Récupérer les positions des fantômes non mangés
+    ghost_positions = []
+    if powerup:
+        if not eaten_ghost[0]:
+            ghost_positions.append((blinky_x // TILE_WIDTH, blinky_y // TILE_HEIGHT))
+        if not eaten_ghost[1]:
+            ghost_positions.append((inky_x // TILE_WIDTH, inky_y // TILE_HEIGHT))
+        if not eaten_ghost[2]:
+            ghost_positions.append((pinky_x // TILE_WIDTH, pinky_y // TILE_HEIGHT))
+        if not eaten_ghost[3]:
+            ghost_positions.append((clyde_x // TILE_WIDTH, clyde_y // TILE_HEIGHT))
+
+    if powerup : print("ghosts :", ghost_positions)
+    # Appeler UCS avec les paramètres supplémentaires
+    path = ucs(currentTile, level, powerup, ghost_positions if powerup else None)
 
     if not path or len(path) == 1:
         print("---------- please no ----------")
         return play_x, play_y, 0
     
     else : 
-        print("\npath : ", transfToBoardDirection(path))
+        print("path : ", transfToBoardDirection(path))
 
         path = transfPathToPixel(path)
         targetX, targetY = path[1]
