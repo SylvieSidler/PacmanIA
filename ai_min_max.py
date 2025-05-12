@@ -9,7 +9,7 @@ def pellet_value(level, x, y):
     num1 = (HEIGHT - 50) // 32
     num2 = WIDTH // 30
     cx, cy = x + 23, y + 24
-    val = level[cy // num1][cx // num2]
+    val = level[int(cy // num1)][int(cx // num2)]
     if val == 2:
         return 2
     elif val == 1:
@@ -43,10 +43,10 @@ def check_collision_state(state, level):
     num1 = (HEIGHT - 50) // 32
     num2 = WIDTH // 30
     if 0 < player_x < 870:
-        if level[center_y // num1][center_x // num2] == 1:
+        if level[int(center_y // num1)][int(center_x // num2)] == 1:
             case = 1
             score += 10
-        elif level[center_y // num1][center_x // num2] == 2:
+        elif level[int(center_y // num1)][int(center_x // num2)] == 2:
             case = 2
             score += 50
     return case, score
@@ -75,13 +75,13 @@ def generate_children(state, level, last_direction):
 
         can_move = False
         if 0 <= new_center_x // 30 < 30:
-            if direction == 0 and level[new_center_y // num1][(new_center_x + fudge) // num2] < 3:
+            if direction == 0 and level[int(new_center_y // num1)][int((new_center_x + fudge) // num2)] < 3:
                 can_move = True
-            if direction == 1 and level[new_center_y // num1][(new_center_x - fudge) // num2] < 3:
+            if direction == 1 and level[int(new_center_y // num1)][int((new_center_x - fudge) // num2)] < 3:
                 can_move = True
-            if direction == 2 and level[(new_center_y - fudge) // num1][new_center_x // num2] < 3:
+            if direction == 2 and level[int((new_center_y - fudge) // num1)][int(new_center_x // num2)] < 3:
                 can_move = True
-            if direction == 3 and level[(new_center_y + fudge) // num1][new_center_x // num2] < 3:
+            if direction == 3 and level[int((new_center_y + fudge) // num1)][int(new_center_x // num2)] < 3:
                 can_move = True
 
         if can_move:
@@ -122,7 +122,7 @@ def distance_to_nearest_pellet(x, y, level):
 def pellet_density(x, y, level, radius=3):
     num1 = (HEIGHT - 50) // 32
     num2 = WIDTH // 30
-    cx, cy = (y + 24) // num1, (x + 23) // num2
+    cx, cy = int((y + 24) // num1), int((x + 23) // num2)
     count = 0
     for dy in range(-radius, radius + 1):
         for dx in range(-radius, radius + 1):
