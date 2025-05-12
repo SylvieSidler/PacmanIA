@@ -19,6 +19,8 @@ menu = Menu(screen)
 menu.set_active_algorithm('A*')
 # ------------------------------------------------#
 
+def start_game():
+    pass
 # Classe Node (Noeud) pour l'algorithme A*
 # Stocke les informations de chaque position explorée pendant la recherche
 class Node:
@@ -1804,6 +1806,12 @@ while run:
         import pacman_min_max
         pacman_min_max.start_game()
         run = True
+    if menu.should_launch_a_star_minmax(): # MinMax AI
+        print("\nLaunching A*_MinMax...\n")
+        pygame.quit()
+        import a_star_min_max
+        a_star_min_max.start_game()
+        run = True  
 #--------------------------------------------------#
     pygame.display.flip()
 pygame.quit()

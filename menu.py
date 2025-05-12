@@ -7,6 +7,7 @@ class Menu:
         self.launch_astar = False
         self.launch_ucs = False
         self.launch_minmax = False
+        self.launch_a_star_minmax = False
         # e.g. self.launch-djisktra = False (vous aurez a faire votre fonction pour le lancer)
 #--------------------------------------------------------#
         self.screen = screen
@@ -19,8 +20,8 @@ class Menu:
         # Define button dimensions
         button_width = 100
         button_height = 30  
-        button_spacing = 20
-        total_width = (button_width * 3) + (button_spacing * 2)
+        button_spacing = 15  # Reduced spacing to fit 4 buttons
+        total_width = (button_width * 4) + (button_spacing * 3)
         start_x = (900 - total_width) // 2
         
         # Create button rectangles
@@ -28,7 +29,8 @@ class Menu:
         self.buttons = {
             'Dijkstra UCS': pygame.Rect(start_x, button_y, button_width, button_height),
             'A*': pygame.Rect(start_x + button_width + button_spacing, button_y, button_width, button_height),
-            'MiniMax': pygame.Rect(start_x + (button_width + button_spacing) * 2, button_y, button_width, button_height)
+            'MiniMax': pygame.Rect(start_x + (button_width + button_spacing) * 2, button_y, button_width, button_height),
+            'A* MinMax': pygame.Rect(start_x + (button_width + button_spacing) * 3, button_y, button_width, button_height)
         }
         
         self.colors = {
@@ -59,7 +61,10 @@ class Menu:
                         self.launch_ucs = True
                     elif algorithm == 'MiniMax':
                         # Replace pygame.display.quit() with:
-                        self.launch_minmax = True
+                        self.launch_minmax = True                    
+                    elif algorithm == 'A* MinMax':
+                        # Replace pygame.display.quit() with:
+                        self.launch_a_star_minmax = True
                     else:
                         self.message = f"{algorithm} algorithm has been chosen"
                         self.message_timer = 60
@@ -74,6 +79,9 @@ class Menu:
         
     def should_launch_minmax(self):
         return self.launch_minmax
+    
+    def should_launch_a_star_minmax(self):
+        return self.launch_a_star_minmax
 
     def draw(self):
         # Draw menu background

@@ -18,7 +18,7 @@ HEIGHT = 950
 screen = pygame.display.set_mode([WIDTH, HEIGHT])
 # -----------------Injection menu-----------------#
 menu = Menu(screen)
-menu.set_active_algorithm('A*')
+menu.set_active_algorithm('A* MinMax')
 # ------------------------------------------------#
 
 # Classe Node (Noeud) pour l'algorithme A*
@@ -1457,7 +1457,7 @@ def get_targets(blink_x, blink_y, ink_x, ink_y, pink_x, pink_y, clyd_x, clyd_y):
 
 run = True
 while run:
-    menu.set_active_algorithm('A*')
+    menu.set_active_algorithm('A* MinMax')
     timer.tick(fps)
     if counter < 19:
         counter += 1
@@ -1824,6 +1824,12 @@ while run:
         import pacman_min_max
         pacman_min_max.start_game()
         run = True
+    if menu.should_launch_a_star_minmax(): # MinMax AI
+        print("\nLaunching A*_MinMax...\n")
+        pygame.quit()
+        import a_star_min_max
+        a_star_min_max.start_game()
+        run = True  
 #--------------------------------------------------#
     pygame.display.flip()
 pygame.quit()
