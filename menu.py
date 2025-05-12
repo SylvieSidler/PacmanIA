@@ -6,6 +6,7 @@ class Menu:
 #-----------------Ajouter votre code ici-----------------#
         self.launch_astar = False
         self.launch_ucs = False
+        self.launch_minmax = False
         # e.g. self.launch-djisktra = False (vous aurez a faire votre fonction pour le lancer)
 #--------------------------------------------------------#
         self.screen = screen
@@ -56,6 +57,9 @@ class Menu:
                     elif algorithm == 'Dijkstra UCS':
                         # Replace pygame.display.quit() with:
                         self.launch_ucs = True
+                    elif algorithm == 'MiniMax':
+                        # Replace pygame.display.quit() with:
+                        self.launch_minmax = True
                     else:
                         self.message = f"{algorithm} algorithm has been chosen"
                         self.message_timer = 60
@@ -67,6 +71,9 @@ class Menu:
     # Add this method to check if A* should be launched
     def should_launch_ucs(self):
         return self.launch_ucs
+        
+    def should_launch_minmax(self):
+        return self.launch_minmax
 
     def draw(self):
         # Draw menu background

@@ -1274,6 +1274,7 @@ while run:
     # Code pour modifer les fenêtres qui doivent s'ouvrir / fermer
     if menu.should_launch_astar(): # Ajouter vos scénarios ici si vous voulez pour vos algos (ne pas oublier de modifier le menu.py)
         pygame.quit()  # Close Pacman completely
+        print("\nLaunching A*...\n")
         import a_star
         a_star.start_game()  # Run A*
         run = True  # End Pacman game loop after A* closes     
@@ -1283,6 +1284,12 @@ while run:
         import UCSpacman
         UCSpacman.start_game() 
         run = True  # Continue Pacman game loop after UCS closes        
+    if menu.should_launch_minmax(): # MinMax AI
+        print("\nLaunching MinMax...\n")
+        pygame.quit()
+        import pacman_min_max
+        pacman_min_max.start_game()
+        run = True  # Continue Pacman game loop after MinMax closes
 #--------------------------------------------------#
     pygame.display.flip()
 pygame.quit()

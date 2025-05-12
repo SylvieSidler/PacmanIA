@@ -8,11 +8,19 @@ import math
 from ai_min_max import *
 from Node_min_max import Node
 
+#------------------------Custom Imports------------------------#
+from menu import Menu
+#--------------------------------------------------------------#
 pygame.init()
 
 WIDTH = 900
 HEIGHT = 950
 screen = pygame.display.set_mode([WIDTH, HEIGHT])
+
+# -----------------Injection menu-----------------#
+menu = Menu(screen)
+menu.set_active_algorithm('MiniMax')
+# ------------------------------------------------#
 timer = pygame.time.Clock()
 fps = 60
 font = pygame.font.Font('freesansbold.ttf', 20)
@@ -1274,7 +1282,28 @@ while run:
         pinky_dead = False
     if clyde.in_box and clyde_dead:
         clyde_dead = False
-
+#------------------Injection Menu------------------#
+    menu.handle_event(event)
+    menu.draw()
+    # Code pour modifer les fenêtres qui doivent s'ouvrir / fermer
+    if menu.should_launch_astar(): # Ajouter vos scénarios ici si vous voulez pour vos algos (ne pas oublier de modifier le menu.py)
+        pygame.quit()  # Close Pacman completely
+        import a_star
+        a_star.start_game()  # Run A*
+        run = True  # End Pacman game loop after A* closes   
+    if menu.should_launch_ucs(): # Dijkstra UCS
+        print("\nLaunching UCS...\n")
+        pygame.quit()  
+        import UCSpacman
+        UCSpacman.start_game() 
+        run = True  # Continue Pacman game loop after UCS closes        
+    if menu.should_launch_minmax(): # MinMax AI
+        print("\nLaunching MinMax...\n")
+        pygame.quit()
+        import pacman
+        pacman.start_game()
+        run = True  # Continue Pacman game loop after MinMax closes
+#--------------------------------------------------#
     pygame.display.flip()
 pygame.quit()
 
