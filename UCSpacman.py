@@ -67,7 +67,7 @@ def start_game():
     pygame.init()
 
     screen = pygame.display.set_mode([WIDTH, HEIGHT])
-    pygame.display.set_caption('Pacman - Autonomous A*')
+    pygame.display.set_caption('Pacman - Autonomous Dijkstra')
     level = copy.deepcopy(boards)
     timer = pygame.time.Clock()
     startup_counter = 0

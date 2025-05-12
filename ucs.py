@@ -1,5 +1,4 @@
 from board import boards
-from pacman import Ghost
 
 WIDTH = 900
 HEIGHT = 950
