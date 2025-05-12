@@ -14,6 +14,10 @@ pygame.init()
 WIDTH = 900
 HEIGHT = 950
 screen = pygame.display.set_mode([WIDTH, HEIGHT])
+# -----------------Injection menu-----------------#
+menu = Menu(screen)
+menu.set_active_algorithm('A*')
+# ------------------------------------------------#
 
 # Classe Node (Noeud) pour l'algorithme A*
 # Stocke les informations de chaque position explorée pendant la recherche
@@ -1450,6 +1454,7 @@ def get_targets(blink_x, blink_y, ink_x, ink_y, pink_x, pink_y, clyd_x, clyd_y):
 
 run = True
 while run:
+    menu.set_active_algorithm('A*')
     timer.tick(fps)
     if counter < 19:
         counter += 1
@@ -1780,7 +1785,25 @@ while run:
         clyde_dead = False
 #------------------Injection Menu------------------#
     menu.handle_event(event)
-    menu.draw()   
+    menu.draw()
+    # Code pour modifer les fenêtres qui doivent s'ouvrir / fermer
+    if menu.should_launch_astar():  # A* (restart)
+        pygame.quit()
+        import a_star
+        a_star.start_game()
+        run = True
+    if menu.should_launch_ucs():  # Dijkstra UCS
+        print("\nLaunching UCS...\n")
+        pygame.quit()
+        import UCSpacman
+        UCSpacman.start_game()
+        run = True
+    if menu.should_launch_minmax():  # MinMax AI
+        print("\nLaunching MinMax...\n") 
+        pygame.quit()
+        import pacman_min_max
+        pacman_min_max.start_game()
+        run = True
 #--------------------------------------------------#
     pygame.display.flip()
 pygame.quit()
