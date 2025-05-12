@@ -1191,9 +1191,8 @@ def newGame() :
     direction = 0
     direction_command = 0
     
-    # Reset pathfinding state
-    if hasattr(autonomous_pacman_move, 'current_direction'):
-        delattr(autonomous_pacman_move, 'current_direction')
+    # Nettotie le chemin de pacman a chaque fois qu'on relance le jeu
+    if hasattr(autonomous_pacman_move, 'current_direction'): delattr(autonomous_pacman_move, 'current_direction')
     pacman_pixel_path = []
     
     blinky_x = 56
