@@ -10,7 +10,7 @@ UP = 2
 DOWN = 3
 
 # opti possible : utiliser heapq pour la priority queue
-def ucs(start:tuple[int,int], board:list[list[int]], powerup=False, ghost_positions:list[tuple[int,int]]=None) -> list[tuple[int,int]]:
+def ucs(start:tuple[int,int], board:list[list[int]], powerup=False, vulnerable_ghosts=None, dangerous_ghosts=None) -> list[tuple[int,int]]:
     """start : position (x,y) de départ \n
     board : tableau du jeu de taille [33][30]\n
     powerup : si True, priorise les fantômes\n
@@ -30,7 +30,7 @@ def ucs(start:tuple[int,int], board:list[list[int]], powerup=False, ghost_positi
         current_cost, current_pos, current_path = pq.pop(0)
 
         # Si powerup actif et position = fantôme non mangé
-        if powerup and ghost_positions and current_pos in ghost_positions:
+        if powerup and vulnerable_ghosts and current_pos in vulnerable_ghosts:
             return current_path + [current_pos]  # Chemin direct vers le fantôme
 
         tile = board[current_pos[1]][current_pos[0]]
@@ -74,17 +74,24 @@ def ucs(start:tuple[int,int], board:list[list[int]], powerup=False, ghost_positi
                 case _: # le reste : mur 
                     continue
 
-            # Ajuster le coût en fonction des fantômes
-            if ghost_positions:
-                for ghost_pos in ghost_positions:
+            # Ajuster le coût en fonction des fantômes dangereux (toujours à éviter)
+            if dangerous_ghosts:
+                for ghost_pos in dangerous_ghosts:
                     dist_to_ghost = abs(neighbor[0] - ghost_pos[0]) + abs(neighbor[1] - ghost_pos[1])
+                    if dist_to_ghost < 4:  # Distance de sécurité
+                        new_cost += (4 - dist_to_ghost) * 2
 
-                    if powerup: # réduire le coût près des fantômes
+            # Ajuster le coût en fonction des fantômes chassables
+            if vulnerable_ghosts:
+                for ghost_pos in vulnerable_ghosts:
+                    dist_to_ghost = abs(neighbor[0] - ghost_pos[0]) + abs(neighbor[1] - ghost_pos[1])
+                    if powerup:
+                        # Réduire le coût pour attraper les fantômes
                         new_cost -= max(0, (5 - dist_to_ghost)) * 0.5
+                    else:
+                        # Augmenter le coût pour éviter les fantômes
+                        new_cost += max(0, (5 - dist_to_ghost) * 2)
 
-                    else: # Sans powerup : augmenter le coût près des fantômes
-                        if dist_to_ghost < 5:  # Distance de sécurité = 4 cases
-                            new_cost += (5 - dist_to_ghost) * 2  # Pénalité plus forte quand proche
 
             pq.append((new_cost, neighbor, current_path + [current_pos]))
 

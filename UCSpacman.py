@@ -70,6 +70,7 @@ def start_game():
     pygame.display.set_caption('Pacman - Autonomous Dijkstra')
     level = copy.deepcopy(boards)
     timer = pygame.time.Clock()
+    start_time = pygame.time.get_ticks()
     startup_counter = 0
     fps = 60
     score = 0
@@ -391,6 +392,9 @@ def start_game():
     ## MODIFS : pause quand fin du jeu
     
         if (game_over or game_won) :
+            end_time = pygame.time.get_ticks()
+            time_in_sec = (end_time-start_time)/1000
+            print(f"\n=================== \nFini en {time_in_sec} sec avec un score {score}\n")
             draw_misc()
             run = not pause() 
             powerup, power_counter, lives, startup_counter, player_x, player_y, direction, direction_command, blinky_x, blinky_y, blinky_direction, inky_x, inky_y, inky_direction, pinky_x, pinky_y, pinky_direction, clyde_x, clyde_y, clyde_direction, eaten_ghost, blinky_dead, inky_dead, clyde_dead, pinky_dead, score, lives, level, game_over, game_won = newGame()
@@ -1104,8 +1108,10 @@ def newGame() :
 
 ## FIN MODIFS
 
-# affichage : score, vies restantes, powerup et game over
 def draw_misc(): 
+    """
+    affichage : score, vies restantes, powerup et game over
+    """
     font = pygame.font.Font('freesansbold.ttf', 20)
     score_text = font.render(f'Score: {score}', True, 'white')
     screen.blit(score_text, (10, 920))
@@ -1251,6 +1257,9 @@ def check_position(centerx, centery):
     return turns
 
 def move_player(play_x, play_y, turns_allowed, direction):
+    """
+    Déplacement de pacman selon le résultat de l'algorithme Dijkstra ucs
+    """
     global count 
     count += 1
 
@@ -1263,23 +1272,35 @@ def move_player(play_x, play_y, turns_allowed, direction):
     player_row = center_y // TILE_HEIGHT
     currentTile = (player_col, player_row)
 
-    print(f"\nBEFORE : ({play_x}, {play_y}) -> Board: {currentTile} = {level[player_row][player_col]}\t& direction {direction}")
+    # print(f"\nBEFORE : ({play_x}, {play_y}) -> Board: {currentTile} = {level[player_row][player_col]}\t& direction {direction}")
 
     # Récupérer les positions des fantômes non mangés
-    ghost_positions = []
-    if powerup:
-        if not eaten_ghost[0]:
-            ghost_positions.append((blinky_x // TILE_WIDTH, blinky_y // TILE_HEIGHT))
-        if not eaten_ghost[1]:
-            ghost_positions.append((inky_x // TILE_WIDTH, inky_y // TILE_HEIGHT))
-        if not eaten_ghost[2]:
-            ghost_positions.append((pinky_x // TILE_WIDTH, pinky_y // TILE_HEIGHT))
-        if not eaten_ghost[3]:
-            ghost_positions.append((clyde_x // TILE_WIDTH, clyde_y // TILE_HEIGHT))
+    vulnerable_ghosts = []
+    dangerous_ghosts = []
+    for ghost, pos_x, pos_y, eaten in [
+        (blinky, blinky_x, blinky_y, eaten_ghost[0]),
+        (inky, inky_x, inky_y, eaten_ghost[1]),
+        (pinky, pinky_x, pinky_y, eaten_ghost[2]),
+        (clyde, clyde_x, clyde_y, eaten_ghost[3])
+        ]:
+        # Convertir position en coordonnées de grille
+        ghost_pos = (pos_x // TILE_WIDTH, pos_y // TILE_HEIGHT)
+        
+        if powerup:
+            # En mode powerup
+            if not eaten and not ghost.dead:
+                # Fantôme non mangé = vulnérable
+                vulnerable_ghosts.append(ghost_pos)
+            elif eaten and not ghost.dead:
+                # Fantôme déjà mangé = dangereux
+                dangerous_ghosts.append(ghost_pos)
+        else:
+            # Sans powerup, tous les fantômes non morts sont dangereux
+            if not ghost.dead:
+                dangerous_ghosts.append(ghost_pos)
 
-    if powerup : print("ghosts :", ghost_positions)
-    # Appeler UCS avec les paramètres supplémentaires
-    path = ucs(currentTile, level, powerup, ghost_positions if powerup else None)
+    print(f"\nVulnerable ghosts : {len(vulnerable_ghosts)}\tDangerous ghosts : {len(dangerous_ghosts)}")
+    path = ucs(currentTile, level, powerup, vulnerable_ghosts, dangerous_ghosts)
 
     if not path or len(path) == 1:
         print("---------- please no ----------")
@@ -1294,7 +1315,7 @@ def move_player(play_x, play_y, turns_allowed, direction):
         dx = targetX - currentX
         dy = targetY - currentY
 
-        print("targetX, targetY :", targetX, targetY, "\t-> dx, dy :", dx, dy)
+        # print("targetX, targetY :", targetX, targetY, "\t-> dx, dy :", dx, dy)
 
         # Déterminer d'abord la direction désirée
         if dx > 0 and turns_allowed[RIGHT]:
@@ -1343,48 +1364,6 @@ def move_player(play_x, play_y, turns_allowed, direction):
         elif direction == DOWN and turns_allowed[DOWN]:
             play_y += PACMAN_SPEED
 
-        # # Déterminer la direction souhaitée en fonction de dx et dy
-        # if dx > 0 and turns_allowed[0]:
-        #     desired_direction = 0  # droite
-        # elif dx < 0 and turns_allowed[1]:
-        #     desired_direction = 1  # gauche
-        # elif dy < 0 and turns_allowed[2]:
-        #     desired_direction = 2  # haut
-        # elif dy > 0 and turns_allowed[3]:
-        #     desired_direction = 3  # bas
-        # else:
-        #     desired_direction = direction  # garder la direction actuelle
-
-        # # Si on n'est pas aligné, continuer dans la direction actuelle
-        # if direction in [0, 1] and not x_aligned:
-        #     if direction == 0 and turns_allowed[0]:
-        #         play_x += PACMAN_SPEED
-        #     elif direction == 1 and turns_allowed[1]:
-        #         play_x -= PACMAN_SPEED
-        # elif direction in [2, 3] and not y_aligned:
-        #     if direction == 2 and turns_allowed[2]:
-        #         play_y -= PACMAN_SPEED
-        #     elif direction == 3 and turns_allowed[3]:
-        #         play_y += PACMAN_SPEED
-        # # Si on est aligné, prendre la direction souhaitée
-        # else:
-        #     direction = desired_direction  # Mise à jour de la direction
-        #     if direction == 0 and turns_allowed[0]:
-        #         play_x += PACMAN_SPEED
-        #     elif direction == 1 and turns_allowed[1]:
-        #         play_x -= PACMAN_SPEED
-        #     elif direction == 2 and turns_allowed[2]:
-        #         play_y -= PACMAN_SPEED
-        #     elif direction == 3 and turns_allowed[3]:
-        #         play_y += PACMAN_SPEED
-
-        # if play_x > 900:
-        #     play_x = -47
-        # elif play_x < -50:
-        #     play_x = 897
-        # global run
-        # if count > 10:
-        #     run = False
     return play_x, play_y, direction
 
 def get_targets(blink_x, blink_y, ink_x, ink_y, pink_x, pink_y, clyd_x, clyd_y, player_x, player_y, powerup):
