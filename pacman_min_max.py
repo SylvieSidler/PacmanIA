@@ -77,6 +77,8 @@ lives = 3
 game_over = False
 game_won = False
 
+def start_game():
+    pass
 
 class Ghost:
     def __init__(self, x_coord, y_coord, target, speed, img, direct, dead, box, id):
@@ -1303,6 +1305,12 @@ while run:
         import pacman
         pacman.start_game()
         run = True  # Continue Pacman game loop after MinMax closes
+    if menu.should_launch_a_star_minmax(): # MinMax AI
+        print("\nLaunching A*_MinMax...\n")
+        pygame.quit()
+        import a_star_min_max
+        a_star_min_max.start_game()
+        run = True  
 #--------------------------------------------------#
     pygame.display.flip()
 pygame.quit()

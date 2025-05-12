@@ -1290,6 +1290,12 @@ while run:
         import pacman_min_max
         pacman_min_max.start_game()
         run = True  # Continue Pacman game loop after MinMax closes
+    if menu.should_launch_a_star_minmax(): # MinMax AI
+        print("\nLaunching A*_MinMax...\n")
+        pygame.quit()
+        import a_star_min_max
+        a_star_min_max.start_game()
+        run = True  
 #--------------------------------------------------#
     pygame.display.flip()
 pygame.quit()
