@@ -432,6 +432,7 @@ def autonomous_pacman_move(player_x, player_y, level, HEIGHT, WIDTH, ghosts):
     else:
         autonomous_pacman_move.repath_counter += 1
 
+
     # Follow path if available
     if pacman_pixel_path:
         # First check for ghosts before any movement
@@ -449,21 +450,26 @@ def autonomous_pacman_move(player_x, player_y, level, HEIGHT, WIDTH, ghosts):
                 abs(ghost.center_y - player_y) < DANGER_RADIUS
             ))
             
-            print("MIN-MAX")
-            state = player_x, player_y, ghosts
-            direction = find_best_move(state, 7, level, player_x, player_y, autonomous_pacman_move.current_direction, powerup)
+            # Dynamic speed calculation based on threat level
+            if nearby_ghosts >= 3:
+                escape_speed = PACMAN_SPEED * PANIC_BOOST_FACTOR  # Maximum speed when surrounded
+            elif nearby_ghosts >= 1:
+                escape_speed = PACMAN_SPEED * SPEED_BOOST_FACTOR  # Medium speed boost with fewer ghosts
+            else:
+                escape_speed = PACMAN_SPEED  # Normal speed when safe
+            
+            if reverse_dir == 0:  # RIGHT
+                player_x += escape_speed
+            elif reverse_dir == 1:  # LEFT
+                player_x -= escape_speed
+            elif reverse_dir == 2:  # UP
+                player_y -= escape_speed
+            else:  # DOWN
+                player_y += escape_speed
                 
             # Update direction and clear path
-            autonomous_pacman_move.current_direction = direction
+            autonomous_pacman_move.current_direction = reverse_dir
             pacman_pixel_path = []
-            
-            # Handle wraparound
-            if player_x > 900:
-                player_x = -47
-            elif player_x < -50:
-                player_x = 897
-                
-            return player_x, player_y, autonomous_pacman_move.current_direction
             
             # Handle wraparound
             if player_x > 900:
@@ -1519,7 +1525,24 @@ while run:
     if moving:
         # Move Pacman using A* pathfinding
         ghosts = [blinky, inky, pinky, clyde]
-        player_x, player_y, direction = autonomous_pacman_move(player_x, player_y, level, HEIGHT, WIDTH, ghosts)
+        ghost_pos = []
+        for ghost in ghosts:
+            gx = ghost.x_pos
+            gy = ghost.y_pos
+            ghost_pos.append((gx,gy))
+
+        for gx, gy in ghost_pos :
+            dist = math.hypot(player_x - gx, player_y - gy)
+            if dist < 200 :
+                print("MIN-MAX")
+                state = player_x, player_y, ghost_pos
+                direction = find_best_move(state, 7, level, player_x, player_y, autonomous_pacman_move.current_direction, powerup)
+                        
+                
+            
+            else :
+                print("A*")
+                player_x, player_y, direction = autonomous_pacman_move(player_x, player_y, level, HEIGHT, WIDTH, ghosts)
         
         # Move ghosts
         if not blinky_dead and not blinky.in_box:
