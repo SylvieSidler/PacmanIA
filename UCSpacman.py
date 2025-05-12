@@ -1,15 +1,15 @@
-
 import copy
 import pygame
 import math
 
-from menu import Menu
 from ucs import *
 
 # Constants
 PACMAN_SPEED = 2
 BOX_CENTER = (440, 438)  # Center coordinates for ghost revival
 BOX_ENTRANCE = (400, 100)  # Target point above box for better navigation
+
+count = 0
 
 # Global variables from pacman.py
 
@@ -55,7 +55,7 @@ def start_game():
     # Global variables 
     global eaten_ghost, powerup, power_counter # needed for ghost states
     global blinky, inky, pinky, clyde # the ghosts
-    global menu, screen, counter, flicker, startup_counter # menu and game state
+    global screen, counter, flicker, startup_counter # game state
     global game_over, game_won, level, lives, score # game state
     global center_x, center_y
     global blinky_dead, inky_dead, pinky_dead, clyde_dead, blinky_box, inky_box, clyde_box, pinky_box
@@ -69,9 +69,6 @@ def start_game():
     screen = pygame.display.set_mode([WIDTH, HEIGHT])
     pygame.display.set_caption('Pacman - Autonomous A*')
     level = copy.deepcopy(boards)
-
-    menu = Menu(screen)
-    menu.set_active_algorithm('A*')
     timer = pygame.time.Clock()
     startup_counter = 0
     fps = 60
@@ -87,9 +84,9 @@ def start_game():
     game_won = False
 
     # initialise positions & directions
-    direction_command = 0
-    player_x = 480
+    player_x = 450
     player_y = 663
+    direction_command = 0
     direction = 0
     blinky_x = 56
     blinky_y = 58
@@ -126,7 +123,7 @@ def start_game():
     inky = Ghost(440, 388, (player_x, player_y), 2, inky_img, 2, False, False, 1)
     clyde = Ghost(440, 438, (player_x, player_y), 2, clyde_img, 2, False, False, 3)
 
-    # global run
+    global run
     run = True
     while run:
 
@@ -199,8 +196,7 @@ def start_game():
     
         turns_allowed = check_position(center_x, center_y)
         if moving:
-            player_x, player_y, direction = move_player(player_x, player_y, turns_allowed)
-            print("\n-- LOOP -- Player position: ", player_x, player_y, " & direction : ", direction)
+            player_x, player_y, direction_command = move_player(player_x, player_y, turns_allowed, direction)
             if not blinky_dead and not blinky.in_box:
                 blinky_x, blinky_y, blinky_direction = blinky.move_blinky()
             else:
@@ -459,8 +455,6 @@ def start_game():
             pinky_dead = False
         if clyde.in_box and clyde_dead:
             clyde_dead = False
-        menu.handle_event(event)
-        menu.draw()
         # update the display
         pygame.display.flip()
 
@@ -1153,30 +1147,30 @@ def draw_board():
     num2 = (WIDTH // 30)
     for i in range(len(level)):
         for j in range(len(level[i])):
-            if level[i][j] == 1:
+            if level[i][j] == 1: # pellet
                 pygame.draw.circle(screen, 'white', (j * num2 + (0.5 * num2), i * num1 + (0.5 * num1)), 4)
-            if level[i][j] == 2 and not flicker:
+            if level[i][j] == 2 and not flicker: # power pellet
                 pygame.draw.circle(screen, 'white', (j * num2 + (0.5 * num2), i * num1 + (0.5 * num1)), 10)
-            if level[i][j] == 3:
+            if level[i][j] == 3: # wall
                 pygame.draw.line(screen, color, (j * num2 + (0.5 * num2), i * num1),
                                  (j * num2 + (0.5 * num2), i * num1 + num1), 3)
-            if level[i][j] == 4:
+            if level[i][j] == 4: # wall
                 pygame.draw.line(screen, color, (j * num2, i * num1 + (0.5 * num1)),
                                  (j * num2 + num2, i * num1 + (0.5 * num1)), 3)
-            if level[i][j] == 5:
+            if level[i][j] == 5: # wall
                 pygame.draw.arc(screen, color, [(j * num2 - (num2 * 0.4)) - 2, (i * num1 + (0.5 * num1)), num2, num1],
                                 0, PI / 2, 3)
-            if level[i][j] == 6:
+            if level[i][j] == 6: # wall
                 pygame.draw.arc(screen, color,
                                 [(j * num2 + (num2 * 0.5)), (i * num1 + (0.5 * num1)), num2, num1], PI / 2, PI, 3)
-            if level[i][j] == 7:
+            if level[i][j] == 7: # wall
                 pygame.draw.arc(screen, color, [(j * num2 + (num2 * 0.5)), (i * num1 - (0.4 * num1)), num2, num1], PI,
                                 3 * PI / 2, 3)
-            if level[i][j] == 8:
+            if level[i][j] == 8: # wall
                 pygame.draw.arc(screen, color,
                                 [(j * num2 - (num2 * 0.4)) - 2, (i * num1 - (0.4 * num1)), num2, num1], 3 * PI / 2,
                                 2 * PI, 3)
-            if level[i][j] == 9:
+            if level[i][j] == 9: # wall
                 pygame.draw.line(screen, 'white', (j * num2, i * num1 + (0.5 * num1)),
                                  (j * num2 + num2, i * num1 + (0.5 * num1)), 3)
 
@@ -1195,10 +1189,16 @@ def draw_player(player_x, player_y, direction):
 
 def check_position(centerx, centery):
     """check if player can turn in a certain direction
-    boolean [right, left, up, down]"""
+    -> boolean [right, left, up, down]"""
+    # print(f"Debug check_position:")
+    # print(f"centerx: {centerx}, centery: {centery}")
+    # print(f"centerx % width: {centerx % TILE_WIDTH}")
+    # print(f"Position on board: ({centerx // TILE_WIDTH}, {centery // TILE_HEIGHT})")
+    # print(f"Current direction: {direction}")
+
     turns = [False, False, False, False]
-    height = (HEIGHT - 50) // 32
-    width = (WIDTH // 30)
+    height = TILE_HEIGHT
+    width = TILE_WIDTH
     fudge = 15
     # check collisions based on center x and center y of player +/- fudge number
     # print("centerx, centery : ", centerx, centery)
@@ -1250,79 +1250,127 @@ def check_position(centerx, centery):
 
     return turns
 
-
-def move_player_OLD(play_x, play_y):
-    # r, l, u, d
-    if direction == 0 and turns_allowed[0]:
-        play_x += PACMAN_SPEED
-    elif direction == 1 and turns_allowed[1]:
-        play_x -= PACMAN_SPEED
-    if direction == 2 and turns_allowed[2]:
-        play_y -= PACMAN_SPEED
-    elif direction == 3 and turns_allowed[3]:
-        play_y += PACMAN_SPEED
-    return play_x, play_y
-
-def move_player(play_x, play_y, turns_allowed):
-    direction = 5555 
-    print("\n")
-    print("BEFORE : play_x =", play_x, "\t& play_y =", play_y)
+def move_player(play_x, play_y, turns_allowed, direction):
+    global count 
+    count += 1
 
     # Calculate current tile position
-    num1 = (HEIGHT - 50) // 32
-    num2 = WIDTH // 30
     center_x = play_x + 23
     center_y = play_y + 24
-    player_col = (center_x + (num2//2)) // num2
-    player_row = (center_y + (num1//2)) // num1
-    currentPos = (player_col, player_row)
-    print(f"Pixels: ({play_x}, {play_y}) -> Board: {currentPos}")
+    x_aligned = 12 <= center_x % TILE_WIDTH <= 18
+    y_aligned = 12 <= center_y % TILE_HEIGHT <= 18
+    player_col = center_x // TILE_WIDTH
+    player_row = center_y // TILE_HEIGHT
+    currentTile = (player_col, player_row)
 
-    path = ucs(currentPos, level)
+    print(f"\nBEFORE : ({play_x}, {play_y}) -> Board: {currentTile} = {level[player_row][player_col]}\t& direction {direction}")
+
+    path = ucs(currentTile, level)
 
     if not path or len(path) == 1:
         print("---------- please no ----------")
         return play_x, play_y, 0
     
     else : 
-        print("\npath : ", path)
-        print(transfToBoardDirection(path))
+        print("\npath : ", transfToBoardDirection(path))
 
         path = transfPathToPixel(path)
         targetX, targetY = path[1]
-        dx = targetX - currentPos[0]
-        dy = targetY - currentPos[1]
+        currentX, currentY = path[0]
+        dx = targetX - currentX
+        dy = targetY - currentY
 
-        print(path)
-        print("targetX, targetY : ", targetX, targetY)
-        print("dx, dy : ", dx, dy)
-        print("Right, Left, Up, Down = ", turns_allowed)
+        print("targetX, targetY :", targetX, targetY, "\t-> dx, dy :", dx, dy)
 
-        # Move towards target position
-        if dx > 0 and turns_allowed[0]: # right
-            direction = 0
+        # Déterminer d'abord la direction désirée
+        if dx > 0 and turns_allowed[RIGHT]:
+            desired_direction = RIGHT 
+        elif dx < 0 and turns_allowed[LEFT]:
+            desired_direction = LEFT 
+        elif dy < 0 and turns_allowed[UP]:
+            desired_direction = UP 
+        elif dy > 0 and turns_allowed[DOWN]:
+            desired_direction = DOWN 
+        else:
+            desired_direction = direction
+        
+        # Si on change de type de direction (horizontal/vertical)
+        if ((direction in [RIGHT, LEFT] and desired_direction in [UP, DOWN]) or 
+            (direction in [UP, DOWN] and desired_direction in [RIGHT, LEFT])):
+            # Vérifier l'alignement
+            if direction in [RIGHT, LEFT] and not x_aligned:
+                # Continuer horizontalement jusqu'à l'alignement
+                if direction == RIGHT and turns_allowed[RIGHT]:
+                    play_x += PACMAN_SPEED
+                elif direction == LEFT and turns_allowed[LEFT]:
+                    play_x -= PACMAN_SPEED
+                return play_x, play_y, direction
+            elif direction in [UP, DOWN] and not y_aligned:
+                # Continuer verticalement jusqu'à l'alignement
+                if direction == 2 and turns_allowed[2]:
+                    play_y -= PACMAN_SPEED
+                elif direction == 3 and turns_allowed[3]:
+                    play_y += PACMAN_SPEED
+                return play_x, play_y, direction
+            else:
+                # Si aligné, on peut changer de direction
+                direction = desired_direction
+        else:
+            # Si on continue dans le même type de direction, pas besoin d'alignement
+            direction = desired_direction
+
+        # Appliquer le mouvement dans la direction choisie
+        if direction == RIGHT and turns_allowed[RIGHT]:
             play_x += PACMAN_SPEED
-            print("------------- right ", play_x)
-        elif dy < 0 and turns_allowed[1]: # left
-            direction = 1
+        elif direction == LEFT and turns_allowed[LEFT]:
             play_x -= PACMAN_SPEED
-            print("------------- left", play_x)
-        if dy > 0 and turns_allowed[2]: # up
-            direction = 2 
+        elif direction == UP and turns_allowed[UP]:
             play_y -= PACMAN_SPEED
-            print("------------- up", play_x)
-        elif dy < 0 and turns_allowed[3]: # down
-            direction = 3
+        elif direction == DOWN and turns_allowed[DOWN]:
             play_y += PACMAN_SPEED
-            print("------------- down", play_x)
 
-        if play_x > 900:
-            play_x = -47
-        elif play_x < -50:
-            play_x = 897
+        # # Déterminer la direction souhaitée en fonction de dx et dy
+        # if dx > 0 and turns_allowed[0]:
+        #     desired_direction = 0  # droite
+        # elif dx < 0 and turns_allowed[1]:
+        #     desired_direction = 1  # gauche
+        # elif dy < 0 and turns_allowed[2]:
+        #     desired_direction = 2  # haut
+        # elif dy > 0 and turns_allowed[3]:
+        #     desired_direction = 3  # bas
+        # else:
+        #     desired_direction = direction  # garder la direction actuelle
+
+        # # Si on n'est pas aligné, continuer dans la direction actuelle
+        # if direction in [0, 1] and not x_aligned:
+        #     if direction == 0 and turns_allowed[0]:
+        #         play_x += PACMAN_SPEED
+        #     elif direction == 1 and turns_allowed[1]:
+        #         play_x -= PACMAN_SPEED
+        # elif direction in [2, 3] and not y_aligned:
+        #     if direction == 2 and turns_allowed[2]:
+        #         play_y -= PACMAN_SPEED
+        #     elif direction == 3 and turns_allowed[3]:
+        #         play_y += PACMAN_SPEED
+        # # Si on est aligné, prendre la direction souhaitée
+        # else:
+        #     direction = desired_direction  # Mise à jour de la direction
+        #     if direction == 0 and turns_allowed[0]:
+        #         play_x += PACMAN_SPEED
+        #     elif direction == 1 and turns_allowed[1]:
+        #         play_x -= PACMAN_SPEED
+        #     elif direction == 2 and turns_allowed[2]:
+        #         play_y -= PACMAN_SPEED
+        #     elif direction == 3 and turns_allowed[3]:
+        #         play_y += PACMAN_SPEED
+
+        # if play_x > 900:
+        #     play_x = -47
+        # elif play_x < -50:
+        #     play_x = 897
         # global run
-        # run = False
-        print("AFTER : play_x =", play_x, "\t& play_y =", play_y, "\t& direction =", direction)
+        # if count > 10:
+        #     run = False
     return play_x, play_y, direction
 
 def get_targets(blink_x, blink_y, ink_x, ink_y, pink_x, pink_y, clyd_x, clyd_y, player_x, player_y, powerup):

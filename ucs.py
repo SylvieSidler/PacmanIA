@@ -1,9 +1,14 @@
 from board import boards
+from pacman import Ghost
 
 WIDTH = 900
 HEIGHT = 950
-
-# directions : 0-RIGHT, 1-LEFT, 2-UP, 3-DOWN
+TILE_HEIGHT = 28
+TILE_WIDTH = 30
+RIGHT = 0
+LEFT = 1
+UP = 2
+DOWN = 3
 
 # opti possible : utiliser heapq pour la priority queue
 def ucs(start:tuple[int,int], board:list[list[int]]) -> list[tuple[int,int]]:
@@ -22,9 +27,13 @@ def ucs(start:tuple[int,int], board:list[list[int]]) -> list[tuple[int,int]]:
         pq.sort(key=lambda x: x[0]) # pq triée dans l'ordre de coût croissant
         current_cost, current_pos, current_path = pq.pop(0)
 
-        # print("\ncurrent_cost : ", current_cost, " for current_pos : ", current_pos, " -> ", board[current_pos[1]][current_pos[0]])
-
-        if not first_iteration: # on s'en fiche si on est sur une gomme à la première itération 
+        tile = board[current_pos[1]][current_pos[0]]
+        
+        if first_iteration: # on s'en fiche si on est sur une gomme à la première itération 
+            if tile >= 3 :
+                print("Mur trouvé")
+                continue
+        else :
             tile = board[current_pos[1]][current_pos[0]]
 
             if tile == 2:  
@@ -85,20 +94,26 @@ def transfToBoardDirection(tile_path):
 
 # Convert tile path to pixel path
 def transfPathToPixel(tile_path):
-    num1 = (HEIGHT - 50) // 32
-    num2 = WIDTH // 30
     pixel_path = []
     for row, col in tile_path:
-        pixel_x = col * num2 + (num2 // 2) - 22
-        pixel_y = row * num1 + (num1 // 2) - 22
+        pixel_x = col * TILE_HEIGHT 
+        pixel_y = row * TILE_WIDTH 
         pixel_path.append((pixel_y, pixel_x))
     return pixel_path
 
 
 if __name__ == "__main__":
-    start = (25, 24) # position de départ en (x,y)
+    # Calculate current tile position
+    player_x = 450
+    player_y = 750
+    center_x = player_x + 23
+    center_y = player_y + 24
+    player_col = center_x // TILE_WIDTH
+    player_row = center_y // TILE_HEIGHT
+    start = (15, 24)
+    start = (player_col, player_row)
+
     res = ucs(start, boards)
-    print(f"\nChemin trouvé à partir de {start} -> {boards[start[1]][start[0]]} ")
-    print("Path : ", res)
-    print("Directions : ", transfToBoardDirection(res))
-    print("Pixels : ", transfPathToPixel(res))
+    print(f"Chemin trouvé à partir de {start} -> {boards[start[1]][start[0]]} ")
+    print("\nPath :", res)
+    if res : print("\nDirections :", transfToBoardDirection(res), "\nPixels :", transfPathToPixel(res))
