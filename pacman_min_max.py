@@ -734,13 +734,17 @@ def draw_misc():
     if game_over:
         pygame.draw.rect(screen, 'white', [50, 200, 800, 300],0, 10)
         pygame.draw.rect(screen, 'dark gray', [70, 220, 760, 260], 0, 10)
-        gameover_text = font.render('Game over! \nPause or Return to restart!', True, 'red') ## MODIF : touche return au lieu de espace
-        screen.blit(gameover_text, (100, 300))
+        gameover_text = font.render(f'Game over! Score: {score}', True, 'red')
+        restart_text = font.render('Pause or Return to restart!', True, 'red')
+        screen.blit(gameover_text, (100, 280))
+        screen.blit(restart_text, (100, 320))
     if game_won:
         pygame.draw.rect(screen, 'white', [50, 200, 800, 300],0, 10)
         pygame.draw.rect(screen, 'dark gray', [70, 220, 760, 260], 0, 10)
-        gameover_text = font.render('Victory! \nPause or Return to restart!', True, 'green') ## MODIF : touche return au lieu de espace
-        screen.blit(gameover_text, (100, 300))
+        victory_text = font.render(f'Victory! Score: {score}', True, 'green')
+        restart_text = font.render('Pause or Return to restart!', True, 'green')
+        screen.blit(victory_text, (100, 280))
+        screen.blit(restart_text, (100, 320))
 
 
 def check_collisions(scor, power, power_count, eaten_ghosts):

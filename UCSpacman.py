@@ -3,6 +3,7 @@ import pygame
 import math
 
 from ucs import *
+from menu import Menu
 
 # Constants
 PACMAN_SPEED = 2
@@ -61,13 +62,15 @@ def start_game():
     global blinky_dead, inky_dead, pinky_dead, clyde_dead, blinky_box, inky_box, clyde_box, pinky_box
     global direction, direction_command, blinky_direction, inky_direction, pinky_direction, clyde_direction # directions
     global blinky_x, inky_x, pinky_x, clyde_x, blinky_y, inky_y, pinky_y, clyde_y # positions
-    global turns_allowed
+    global turns_allowed, menu
     # Initialize game components
 
     pygame.init()
 
     screen = pygame.display.set_mode([WIDTH, HEIGHT])
-    pygame.display.set_caption('Pacman - Autonomous Dijkstra')
+    pygame.display.set_caption('Pacman - Autonomous Algorithms')
+    menu = Menu(screen)
+    menu.set_active_algorithm('Dijkstra UCS')
     level = copy.deepcopy(boards)
     timer = pygame.time.Clock()
     startup_counter = 0
@@ -400,6 +403,10 @@ def start_game():
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 run = False
+            
+            # Handle menu events
+            menu.handle_event(event)
+            
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_RIGHT:
                     direction_command = 0
@@ -455,7 +462,30 @@ def start_game():
             pinky_dead = False
         if clyde.in_box and clyde_dead:
             clyde_dead = False
-        # update the display
+        # Draw menu
+        menu.draw()
+        
+        # Check menu button states
+        if menu.should_launch_ucs():
+            # UCS is already running
+            menu.launch_ucs = False
+        elif menu.should_launch_astar():
+            pygame.quit()
+            import a_star
+            a_star.start_game()
+            return
+        elif menu.should_launch_minmax():
+            pygame.quit()
+            import pacman_min_max
+            pacman_min_max.start_game()
+            return
+        elif menu.should_launch_a_star_minmax():
+            pygame.quit()
+            import a_star_min_max
+            a_star_min_max.start_game()
+            return
+            
+        # Update the display
         pygame.display.flip()
 
     pygame.quit()
@@ -1116,13 +1146,17 @@ def draw_misc():
     if game_over:
         pygame.draw.rect(screen, 'white', [50, 200, 800, 300],0, 10)
         pygame.draw.rect(screen, 'dark gray', [70, 220, 760, 260], 0, 10)
-        gameover_text = font.render('Game over! \nPause or Return to restart!', True, 'red') ## MODIF : touche return au lieu de espace
-        screen.blit(gameover_text, (100, 300))
+        gameover_text = font.render(f'Game over! Score: {score}', True, 'red')
+        restart_text = font.render('Pause or Return to restart!', True, 'red')
+        screen.blit(gameover_text, (100, 280))
+        screen.blit(restart_text, (100, 320))
     if game_won:
         pygame.draw.rect(screen, 'white', [50, 200, 800, 300],0, 10)
         pygame.draw.rect(screen, 'dark gray', [70, 220, 760, 260], 0, 10)
-        gameover_text = font.render('Victory! \nPause or Return to restart!', True, 'green') ## MODIF : touche return au lieu de espace
-        screen.blit(gameover_text, (100, 300))
+        victory_text = font.render(f'Victory! Score: {score}', True, 'green')
+        restart_text = font.render('Pause or Return to restart!', True, 'green')
+        screen.blit(victory_text, (100, 280))
+        screen.blit(restart_text, (100, 320))
 
 
 def check_collisions(scor, power, power_count, eaten_ghosts, player_x):
