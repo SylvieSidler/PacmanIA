@@ -14,6 +14,7 @@ pygame.init()
 WIDTH = 900
 HEIGHT = 950
 screen = pygame.display.set_mode([WIDTH, HEIGHT])
+game_start_time = None  # Initialize timer variable
 # -----------------Injection menu-----------------#
 menu = Menu(screen)
 menu.set_active_algorithm('A*')
@@ -1173,11 +1174,17 @@ class Ghost:
 ## MODIFS : ajout de la fonction pause et newGame
 
 def pause():
+    global game_start_time
+    pause_start_time = pygame.time.get_ticks()
     pause = True
     while pause:
         for event in pygame.event.get():
             if event.type == pygame.KEYDOWN:
-                if (event.key == pygame.K_PAUSE or event.key == pygame.K_p or event.key == pygame.K_SPACE) :
+                if (event.key == pygame.K_PAUSE or event.key == pygame.K_p or event.key == pygame.K_SPACE):
+                    # Adjust start time to account for pause duration
+                    if game_start_time is not None:
+                        pause_duration = pygame.time.get_ticks() - pause_start_time
+                        game_start_time += pause_duration
                     pause = False
                 if event.key == pygame.K_ESCAPE:
                     return 1
@@ -1187,7 +1194,8 @@ def pause():
     return 0
     
 def newGame() :
-    global pacman_pixel_path
+    global pacman_pixel_path, game_start_time
+    game_start_time = None  # Reset timer
     powerup = False
     power_counter = 0
     # lives -= 1 
@@ -1228,16 +1236,33 @@ def newGame() :
 ## FIN MODIFS
 
 def draw_misc():
+    # Calculate elapsed time
+    if game_start_time is not None:
+        current_time = pygame.time.get_ticks()
+        elapsed_time = (current_time - game_start_time) // 1000
+        minutes = elapsed_time // 60
+        seconds = elapsed_time % 60
+    else:
+        minutes = seconds = 0
+
+    # Draw score and timer
     score_text = font.render(f'Score: {score}', True, 'white')
+    time_text = font.render(f'Time: {minutes:02d}:{seconds:02d}', True, 'white')
     screen.blit(score_text, (10, 920))
+    screen.blit(time_text, (300, 920))
+
+    # Draw powerup indicator
     if powerup:
         pygame.draw.circle(screen, 'blue', (140, 930), 15)
+
+    # Draw lives
     for i in range(lives):
         screen.blit(pygame.transform.scale(player_images[0], (30, 30)), (650 + i * 40, 915))
     if game_over:
         pygame.draw.rect(screen, 'white', [50, 200, 800, 300],0, 10)
         pygame.draw.rect(screen, 'dark gray', [70, 220, 760, 260], 0, 10)
         gameover_text = font.render(f'Game over! Score: {score}', True, 'red')
+        time_text = font.render(f'Time: {minutes:02d}:{seconds:02d}', True, 'red')
         restart_text = font.render('Pause or Return to restart!', True, 'red')
         screen.blit(gameover_text, (100, 280))
         screen.blit(restart_text, (100, 320))
@@ -1245,6 +1270,7 @@ def draw_misc():
         pygame.draw.rect(screen, 'white', [50, 200, 800, 300],0, 10)
         pygame.draw.rect(screen, 'dark gray', [70, 220, 760, 260], 0, 10)
         victory_text = font.render(f'Victory! Score: {score}', True, 'green')
+        time_text = font.render(f'Time: {minutes:02d}:{seconds:02d}', True, 'red')
         restart_text = font.render('Pause or Return to restart!', True, 'green')
         screen.blit(victory_text, (100, 280))
         screen.blit(restart_text, (100, 320))
@@ -1476,6 +1502,8 @@ while run:
         startup_counter += 1
     else:
         moving = True
+        if game_start_time is None:  # Start timer when game begins
+            game_start_time = pygame.time.get_ticks()
 
     screen.fill('black')
     draw_board()
@@ -1550,6 +1578,7 @@ while run:
             if lives > 0:
                 lives -= 1
                 startup_counter = 0
+                game_start_time = None  # Reset timer on death
                 powerup = False
                 power_counter = 0
                 player_x = 450
@@ -1590,6 +1619,7 @@ while run:
             power_counter = 0
             lives -= 1
             startup_counter = 0
+            game_start_time = None  # Reset timer on death
             player_x = 450
             player_y = 663
             direction = 0

@@ -56,7 +56,7 @@ def start_game():
     # Global variables 
     global eaten_ghost, powerup, power_counter # needed for ghost states
     global blinky, inky, pinky, clyde # the ghosts
-    global screen, counter, flicker, startup_counter # game state
+    global screen, counter, flicker, startup_counter, game_start_time # game state
     global game_over, game_won, level, lives, score # game state
     global center_x, center_y
     global blinky_dead, inky_dead, pinky_dead, clyde_dead, blinky_box, inky_box, clyde_box, pinky_box
@@ -66,6 +66,10 @@ def start_game():
     # Initialize game components
 
     pygame.init()
+
+    # Initialize game timer
+    global game_start_time
+    game_start_time = pygame.time.get_ticks()
 
     screen = pygame.display.set_mode([WIDTH, HEIGHT])
     pygame.display.set_caption('Pacman - Autonomous Algorithms')
@@ -394,10 +398,12 @@ def start_game():
     
     ## MODIFS : pause quand fin du jeu
     
-        if (game_over or game_won) :
+        if (game_over or game_won):
             end_time = pygame.time.get_ticks()
-            time_in_sec = (end_time-start_time)/1000
-            print(f"\n=================== \nFini en {time_in_sec} sec avec un score {score}\n")
+            elapsed_time = (end_time - game_start_time) // 1000
+            minutes = elapsed_time // 60
+            seconds = elapsed_time % 60
+            print(f"\n=================== \nFini en {minutes:02d}:{seconds:02d} avec un score {score}\n")
             draw_misc()
             run = not pause() 
             powerup, power_counter, lives, startup_counter, player_x, player_y, direction, direction_command, blinky_x, blinky_y, blinky_direction, inky_x, inky_y, inky_direction, pinky_x, pinky_y, pinky_direction, clyde_x, clyde_y, clyde_direction, eaten_ghost, blinky_dead, inky_dead, clyde_dead, pinky_dead, score, lives, level, game_over, game_won = newGame()
@@ -1104,9 +1110,11 @@ def pause():
     return 0
     
 def newGame() :
+    global game_start_time
+    game_start_time = pygame.time.get_ticks()  # Reset timer for new game
+    
     powerup = False
     power_counter = 0
-    # lives -= 1 
     startup_counter = 0
     player_x = 450
     player_y = 663
@@ -1143,8 +1151,21 @@ def draw_misc():
     affichage : score, vies restantes, powerup et game over
     """
     font = pygame.font.Font('freesansbold.ttf', 20)
+    
+    # Calculate elapsed time
+    if game_start_time is not None:
+        current_time = pygame.time.get_ticks()
+        elapsed_time = (current_time - game_start_time) // 1000
+        minutes = elapsed_time // 60
+        seconds = elapsed_time % 60
+    else:
+        minutes = seconds = 0
+        
+    # Draw score and timer
     score_text = font.render(f'Score: {score}', True, 'white')
+    time_text = font.render(f'Time: {minutes:02d}:{seconds:02d}', True, 'white')
     screen.blit(score_text, (10, 920))
+    screen.blit(time_text, (300, 920))
     if powerup:
         pygame.draw.circle(screen, 'blue', (140, 930), 15)
     for i in range(lives):
@@ -1153,16 +1174,20 @@ def draw_misc():
         pygame.draw.rect(screen, 'white', [50, 200, 800, 300],0, 10)
         pygame.draw.rect(screen, 'dark gray', [70, 220, 760, 260], 0, 10)
         gameover_text = font.render(f'Game over! Score: {score}', True, 'red')
+        time_text = font.render(f'Time: {minutes:02d}:{seconds:02d}', True, 'red')
         restart_text = font.render('Pause or Return to restart!', True, 'red')
-        screen.blit(gameover_text, (100, 280))
-        screen.blit(restart_text, (100, 320))
+        screen.blit(gameover_text, (100, 260))
+        screen.blit(time_text, (100, 300))
+        screen.blit(restart_text, (100, 340))
     if game_won:
         pygame.draw.rect(screen, 'white', [50, 200, 800, 300],0, 10)
         pygame.draw.rect(screen, 'dark gray', [70, 220, 760, 260], 0, 10)
         victory_text = font.render(f'Victory! Score: {score}', True, 'green')
+        time_text = font.render(f'Time: {minutes:02d}:{seconds:02d}', True, 'green')
         restart_text = font.render('Pause or Return to restart!', True, 'green')
-        screen.blit(victory_text, (100, 280))
-        screen.blit(restart_text, (100, 320))
+        screen.blit(victory_text, (100, 260))
+        screen.blit(time_text, (100, 300))
+        screen.blit(restart_text, (100, 340))
 
 
 def check_collisions(scor, power, power_count, eaten_ghosts, player_x):

@@ -577,6 +577,7 @@ startup_counter = 0
 lives = 3
 game_over = False
 game_won = False
+game_start_time = pygame.time.get_ticks()  # Initialize game timer
 
 
 class Ghost:
@@ -1188,10 +1189,10 @@ def pause():
     return 0
     
 def newGame() :
-    global pacman_pixel_path
+    global pacman_pixel_path, game_start_time
+    game_start_time = pygame.time.get_ticks()  # Reset timer for new game
     powerup = False
     power_counter = 0
-    # lives -= 1 
     startup_counter = 0
     player_x = 450
     player_y = 663
@@ -1229,8 +1230,21 @@ def newGame() :
 ## FIN MODIFS
 
 def draw_misc():
+    # Calculate elapsed time
+    if game_start_time is not None:
+        current_time = pygame.time.get_ticks()
+        elapsed_time = (current_time - game_start_time) // 1000
+        minutes = elapsed_time // 60
+        seconds = elapsed_time % 60
+    else:
+        minutes = seconds = 0
+
+    # Draw score and timer
     score_text = font.render(f'Score: {score}', True, 'white')
+    time_text = font.render(f'Time: {minutes:02d}:{seconds:02d}', True, 'white')
     screen.blit(score_text, (10, 920))
+    screen.blit(time_text, (300, 920))
+    
     if powerup:
         pygame.draw.circle(screen, 'blue', (140, 930), 15)
     for i in range(lives):
@@ -1239,16 +1253,20 @@ def draw_misc():
         pygame.draw.rect(screen, 'white', [50, 200, 800, 300],0, 10)
         pygame.draw.rect(screen, 'dark gray', [70, 220, 760, 260], 0, 10)
         gameover_text = font.render(f'Game over! Score: {score}', True, 'red')
+        time_text = font.render(f'Time: {minutes:02d}:{seconds:02d}', True, 'red')
         restart_text = font.render('Pause or Return to restart!', True, 'red')
-        screen.blit(gameover_text, (100, 280))
-        screen.blit(restart_text, (100, 320))
+        screen.blit(gameover_text, (100, 260))
+        screen.blit(time_text, (100, 300))
+        screen.blit(restart_text, (100, 340))
     if game_won:
         pygame.draw.rect(screen, 'white', [50, 200, 800, 300],0, 10)
         pygame.draw.rect(screen, 'dark gray', [70, 220, 760, 260], 0, 10)
         victory_text = font.render(f'Victory! Score: {score}', True, 'green')
+        time_text = font.render(f'Time: {minutes:02d}:{seconds:02d}', True, 'green')
         restart_text = font.render('Pause or Return to restart!', True, 'green')
-        screen.blit(victory_text, (100, 280))
-        screen.blit(restart_text, (100, 320))
+        screen.blit(victory_text, (100, 260))
+        screen.blit(time_text, (100, 300))
+        screen.blit(restart_text, (100, 340))
 
 
 def check_collisions(scor, power, power_count, eaten_ghosts):
